@@ -3,49 +3,32 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:senet_takip/services/app_state.dart';
+
+import 'fixtures/mehmet_customer.dart';
+import 'package:senet_takip/models/app_models.dart';
+
 import 'package:senet_takip/services/account_pdf_export.dart';
 import 'package:senet_takip/screens/auth/auth_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('Paid deposit and 50 future instalments produce exact purchase balances and a PDF', () async {
-    final state = AppState();
+  test('Currency carries rounded cents into the whole lira amount', () {
+    expect(formatCurrency(1644999.9999999995), '1.645.000,00 ₺');
+    expect(formatCurrency(999.999), '1.000,00 ₺');
+    expect(formatCurrency(-12.34), '-12,34 ₺');
+    expect(formatCompactCurrency(3249999.9999999995), '₺3,3M');
+  });
+  test('36-installment purchase includes deposit, three paid notes and reconciled final payments', () async {
+    final state = demoFixture();
     addTearDown(state.dispose);
-    state.replaceBackendCustomerData(
-      customerRow: {
-        'id': 'example',
-        'full_name': 'Örnek Müşteri',
-        'phone': '+905555555555',
-        'contract_status': 'approved',
-        'contract_number': 'ÖRNEK-2026',
-        'project_name': 'Yenişehir',
-        'unit_label': 'A Blok · Daire 12',
-        'down_payment_amount': 1500000,
-        'is_demo': true,
-      },
-      noteRows: [
-        for (var i = 1; i <= 50; i++)
-          {
-            'id': 'note-$i',
-            'customer_id': 'example',
-            'note_number': 'ÖRNEK-$i',
-            'installment_index': i,
-            'total_installments': 50,
-            'amount': 35000,
-            'status': 'pending',
-            'due_date': DateTime(2026, 12 + i - 1, 28).toIso8601String(),
-          },
-      ],
-      bankRows: [],
-    );
-    expect(state.getCustomerTotalAmount('example'), 3250000);
-    expect(state.getCustomerPaidAmount('example'), 1500000);
-    expect(state.getCustomerRemainingAmount('example'), 1750000);
-    expect(state.customerNotes.length, 50);
+    expect(state.getCustomerTotalAmount('example'), closeTo(3250000, .005));
+    expect(state.getCustomerPaidAmount('example'), 1605000);
+    expect(state.getCustomerRemainingAmount('example'), closeTo(1645000, .005));
+    expect(state.customerNotes.length, 36);
     final bytes = await buildAccountPdf(state, {
-      'name': 'Örnek Müşteri',
-      'phone': '+905555555555',
-      'email': 'ornek@example.invalid',
+      'name': 'Mehmet Yılmaz',
+      'phone': '',
+      'email': '',
     });
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(bytes.length, greaterThan(10000));

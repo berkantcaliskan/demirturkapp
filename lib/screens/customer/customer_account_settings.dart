@@ -8,6 +8,7 @@ import '../../services/account_pdf_export.dart';
 import '../../services/portal_repository.dart';
 import '../../utils/turkish_phone_input_formatter.dart';
 import '../../widgets/company_links.dart';
+import '../../widgets/app_text_size.dart';
 import '../../widgets/website_blurred_background.dart';
 import 'customer_contract_card.dart';
 
@@ -19,6 +20,7 @@ class CustomerAccountSettings extends StatefulWidget {
     required this.onLogout,
     required this.onUpdated,
     required this.onThemeChanged,
+    required this.onTextSizeChanged,
     required this.onNotifications,
   });
   final AppState state;
@@ -26,6 +28,7 @@ class CustomerAccountSettings extends StatefulWidget {
   final VoidCallback onLogout;
   final Future<void> Function() onUpdated;
   final Future<void> Function(ThemeMode) onThemeChanged;
+  final Future<void> Function(AppTextSize) onTextSizeChanged;
   final VoidCallback onNotifications;
   @override
   State<CustomerAccountSettings> createState() =>
@@ -362,6 +365,10 @@ class _CustomerAccountSettingsState extends State<CustomerAccountSettings> {
                           if (mode != null) widget.onThemeChanged(mode);
                         },
                 ),
+              ),
+              TextSizeSetting(
+                value: widget.state.textSize,
+                onChanged: _busy ? null : widget.onTextSizeChanged,
               ),
               ListTile(
                 leading: const Icon(Icons.notifications_outlined),

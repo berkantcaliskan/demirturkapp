@@ -158,6 +158,13 @@ class Customer {
 
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
 
+  String get projectHeroImageAsset {
+    final title = (projectName ?? '').toLowerCase();
+    return title.contains('yenişehir') || title.contains('yenisehir')
+        ? 'assets/images/yenisehirforweb.jpeg'
+        : projectImageAsset;
+  }
+
   String get projectImageAsset {
     final title = (projectName ?? '').toLowerCase();
     if (title.contains('asel') && title.contains('4'))
@@ -376,8 +383,9 @@ class AppNotification {
 }
 
 String formatCurrency(double amount) {
-  final intPart = amount.truncate();
-  final decPart = ((amount - intPart).abs() * 100).round();
+  final cents = (amount.abs() * 100).round();
+  final intPart = cents ~/ 100;
+  final decPart = cents % 100;
   final str = intPart.toString();
   final buffer = StringBuffer();
   for (int i = 0; i < str.length; i++) {
@@ -386,7 +394,7 @@ String formatCurrency(double amount) {
     }
     buffer.write(str[i]);
   }
-  return '${buffer.toString()},${decPart.toString().padLeft(2, '0')} ₺';
+  return '${amount < 0 ? '-' : ''}${buffer.toString()},${decPart.toString().padLeft(2, '0')} ₺';
 }
 
 String formatDate(DateTime date) {
@@ -412,6 +420,7 @@ String formatShortDate(DateTime date) {
 }
 
 String formatCompactCurrency(double amount) {
+  amount = (amount * 100).round() / 100;
   if (amount >= 1000000) {
     final val = amount / 1000000;
     final formatted = val == val.roundToDouble()

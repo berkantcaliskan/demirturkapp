@@ -26,6 +26,7 @@ import 'screens/admin/admin_support_inbox_screen.dart';
 import 'screens/admin/account_preview_screen.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
+import 'widgets/app_text_size.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -215,10 +216,13 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
           darkTheme: _buildTheme(Brightness.dark),
           builder: (context, child) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
-            final navContent = WebsiteBlurredBackground(
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(fontFamily: _fontFamily),
-                child: child ?? const SizedBox.shrink(),
+            final navContent = AppTextScale(
+              size: _appState.textSize,
+              child: WebsiteBlurredBackground(
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(fontFamily: _fontFamily),
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             );
 
@@ -382,7 +386,12 @@ class MainShell extends StatefulWidget {
   final Future<void> Function() onLogout;
   final bool connectBackend;
 
-  const MainShell({super.key, required this.appState, required this.onLogout, this.connectBackend = true});
+  const MainShell({
+    super.key,
+    required this.appState,
+    required this.onLogout,
+    this.connectBackend = true,
+  });
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -405,7 +414,8 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
-    if (widget.connectBackend && BackendConfig.fromEnvironment().isConfigured &&
+    if (widget.connectBackend &&
+        BackendConfig.fromEnvironment().isConfigured &&
         Supabase.instance.client.auth.currentUser != null) {
       _portalRepository = PortalRepository(
         Supabase.instance.client,
@@ -790,6 +800,7 @@ class _MainShellState extends State<MainShell> {
           onLogout: widget.onLogout,
           appState: widget.appState,
           onThemeChanged: _saveThemeMode,
+          onTextSizeChanged: _saveTextSize,
           repository: _portalRepository,
           onEnableNotifications: _enablePushNotifications,
         ),
@@ -818,6 +829,20 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  Future<void> _saveTextSize(AppTextSize size) async {
+    widget.appState.setTextSize(size);
+    try {
+      await _portalRepository?.saveUserPreferences({'text_size': size.name});
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Yazı boyutu tercihi sunucuya kaydedilemedi.'),
+          ),
+        );
+    }
+  }
+
   Future<void> _loadUserPreferences() async {
     final repository = _portalRepository;
     if (repository == null) return;
@@ -828,7 +853,12 @@ class _MainShellState extends State<MainShell> {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       };
-      if (mounted) widget.appState.setThemeMode(mode);
+      if (mounted) {
+        widget.appState.setThemeMode(mode);
+        widget.appState.setTextSize(
+          AppTextSize.fromSetting(preferences['text_size']),
+        );
+      }
     } catch (error) {
       debugPrint(
         userFacingError(
@@ -1250,6 +1280,10 @@ class _MainShellState extends State<MainShell> {
           ];
 
     final bottomPad = (bottomNavSafeSpacing * 0.42).clamp(8.0, 16.0);
+    final textExtra = (MediaQuery.textScalerOf(context).scale(10) - 10).clamp(
+      0.0,
+      30.0,
+    );
 
     // Gerçek Frosted Glass: Container ve içerik doğrudan BackdropFilter'ın child'ı
     // olarak çizilir; böylece Flutter motoru tüm navbar alanını gerçek Gaussian blur ile blurlar.
@@ -1257,7 +1291,7 @@ class _MainShellState extends State<MainShell> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 28.0, sigmaY: 28.0),
         child: Container(
-          height: 58 + bottomPad,
+          height: 58 + bottomPad + textExtra,
           padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad),
           decoration: BoxDecoration(
             color: isDark
@@ -1342,17 +1376,20 @@ class _MainShellState extends State<MainShell> {
                               ],
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              item.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                letterSpacing: -0.2,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: isSelected ? activeFg : inactiveFg,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  letterSpacing: -0.2,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected ? activeFg : inactiveFg,
+                                ),
                               ),
                             ),
                           ],
@@ -1527,6 +1564,7 @@ class _MainShellState extends State<MainShell> {
     onLogout: widget.onLogout,
     onUpdated: _refreshMyCustomer,
     onThemeChanged: _saveThemeMode,
+    onTextSizeChanged: _saveTextSize,
     onNotifications: _enablePushNotifications,
   );
 }
@@ -1539,6 +1577,7 @@ class _StaffProfilePage extends StatelessWidget {
     required this.onLogout,
     required this.appState,
     required this.onThemeChanged,
+    required this.onTextSizeChanged,
     required this.repository,
     required this.onEnableNotifications,
   });
@@ -1549,6 +1588,7 @@ class _StaffProfilePage extends StatelessWidget {
   final Future<void> Function() onLogout;
   final AppState appState;
   final Future<void> Function(ThemeMode) onThemeChanged;
+  final Future<void> Function(AppTextSize) onTextSizeChanged;
   final PortalRepository? repository;
   final Future<void> Function() onEnableNotifications;
 
@@ -1722,6 +1762,13 @@ class _StaffProfilePage extends StatelessWidget {
                           );
                           if (mode != null) await onThemeChanged(mode);
                         },
+                      ),
+                    ),
+                    ListenableBuilder(
+                      listenable: appState,
+                      builder: (context, _) => TextSizeSetting(
+                        value: appState.textSize,
+                        onChanged: onTextSizeChanged,
                       ),
                     ),
                     if ((role == UserRole.management ||

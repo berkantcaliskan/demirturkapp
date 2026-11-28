@@ -870,11 +870,7 @@ class PortalRepository {
   Future<void> saveUserPreferences(Map<String, dynamic> settings) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw const AuthException('Sign in is required.');
-    await _client.from('user_preferences').upsert({
-      'user_id': userId,
-      'settings': settings,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    await _client.rpc('save_my_portal_preferences', params: {'p_settings': settings});
   }
 
   Future<Map<String, dynamic>> loadUserPreferences() async {
