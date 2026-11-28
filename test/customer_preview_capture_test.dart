@@ -68,31 +68,32 @@ void main() {
                 ),
               ),
             );
-            await tester.pumpWidget(
-              MaterialApp(
-                theme: theme,
-                home: MediaQuery(
-                  data: MediaQueryData(
-                    size: size,
-                    padding: const EdgeInsets.only(top: 47, bottom: 34),
-                    viewPadding: const EdgeInsets.only(top: 47, bottom: 34),
-                  ),
-                  child: RepaintBoundary(
-                    key: key,
-                    child: AppTextScale(
-                      size: preset,
-                      child: WebsiteBlurredBackground(
-                        child: MainShell(
-                          appState: state,
-                          onLogout: () async {},
-                          connectBackend: false,
-                        ),
+            Widget buildApp({int initialTab = 0}) => MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: theme,
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: size,
+                  padding: const EdgeInsets.only(top: 47, bottom: 34),
+                  viewPadding: const EdgeInsets.only(top: 47, bottom: 34),
+                ),
+                child: RepaintBoundary(
+                  key: key,
+                  child: AppTextScale(
+                    size: preset,
+                    child: WebsiteBlurredBackground(
+                      child: MainShell(
+                        appState: state,
+                        onLogout: () async {},
+                        connectBackend: false,
+                        initialCustomerTabIndex: initialTab,
                       ),
                     ),
                   ),
                 ),
               ),
             );
+            await tester.pumpWidget(buildApp());
             await tester.pump(const Duration(seconds: 1));
             expect(tester.takeException(), isNull);
             final logo = find.text('DEMİRTÜRK');
@@ -104,6 +105,24 @@ void main() {
               ('İletişim', '03-iletisim'),
               ('Evim', '04-evim'),
             ]) {
+              if (Platform.environment['CAPTURE_CUSTOMER_PREVIEWS'] == '1' &&
+                  size.width == 390 &&
+                  preset == AppTextSize.medium) {
+                // Capture each page from fresh layers; retained backdrop layers
+                // otherwise yield incomplete offscreen exports on this renderer.
+                await tester.pumpWidget(const SizedBox());
+                await tester.pumpWidget(
+                  buildApp(
+                    initialTab: [
+                      'Başlangıç',
+                      'Ödemelerim',
+                      'İletişim',
+                      'Evim',
+                    ].indexOf(item.$1),
+                  ),
+                );
+                await tester.pump(const Duration(seconds: 1));
+              }
               await tester.tap(find.text(item.$1).last);
               await tester.pump();
               await tester.pump(const Duration(seconds: 1));
@@ -114,10 +133,9 @@ void main() {
                   size.width == 390 &&
                   preset == AppTextSize.medium) {
                 await tester.runAsync(() async {
-                  final boundary =
-                      key.currentContext!.findRenderObject()
-                          as RenderRepaintBoundary;
-                  final image = await boundary.toImage(pixelRatio: 3);
+                  final renderView = tester.binding.renderViews.single;
+                  final layer = renderView.debugLayer! as OffsetLayer;
+                  final image = await layer.toImage(renderView.paintBounds);
                   final bytes = await image.toByteData(
                     format: ui.ImageByteFormat.png,
                   );
@@ -128,6 +146,25 @@ void main() {
                   await output.writeAsBytes(bytes!.buffer.asUint8List());
                   image.dispose();
                 });
+                if (item.$1 == 'Başlangıç' || item.$1 == 'Ödemelerim') {
+                  await tester.drag(
+                    find.byType(ListView).first,
+                    Offset(0, item.$1 == 'Başlangıç' ? -470 : -230),
+                  );
+                  await tester.pump(const Duration(seconds: 1));
+                  await tester.runAsync(() async {
+                    final renderView = tester.binding.renderViews.single;
+                    final image = await (renderView.debugLayer! as OffsetLayer)
+                        .toImage(renderView.paintBounds);
+                    final bytes = await image.toByteData(
+                      format: ui.ImageByteFormat.png,
+                    );
+                    await File(
+                      '../work/storefront-preview/${brightness.name}-${item.$1 == 'Başlangıç' ? '05-harika' : '06-taksitler'}.png',
+                    ).writeAsBytes(bytes!.buffer.asUint8List());
+                    image.dispose();
+                  });
+                }
               }
             }
             await tester.pumpWidget(const SizedBox());

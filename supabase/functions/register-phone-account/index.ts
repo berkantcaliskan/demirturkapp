@@ -107,6 +107,12 @@ Deno.serve(async (request) => {
   const password = String(payload.password ?? '');
   const fullName = String(payload.fullName ?? '').trim();
   const email = String(payload.email ?? '').trim().toLowerCase();
+  // Older installed clients remain supported; new clients explicitly declare
+  // acceptance. This is policy acknowledgement, not consent to unrelated uses.
+  const declaresPrivacy = payload.privacyPolicyVersion !== undefined || payload.privacyAccepted !== undefined;
+  if (declaresPrivacy && (payload.privacyAccepted !== true || payload.privacyPolicyVersion !== '2026-11-28')) {
+    return respond({ error: 'Devam etmek için Gizlilik Politikası’nı okuyup kabul edin.' }, 400);
+  }
   // Keep old installed clients usable while new clients require both fields.
   if ((payload.fullName !== undefined && (fullName.length < 3 || fullName.length > 100)) ||
       (payload.email !== undefined && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254))) {
@@ -168,7 +174,10 @@ Deno.serve(async (request) => {
     ...(email ? { email, email_confirm: true } : {}),
     password,
     phone_confirm: true,
-    app_metadata: { portal_registration: 'customer_v1' },
+    app_metadata: {
+      portal_registration: 'customer_v1',
+      ...(declaresPrivacy ? { privacy_policy_version: '2026-11-28', privacy_acknowledged_at: new Date().toISOString() } : {}),
+    },
     user_metadata: {
       full_name: fullName || 'Müşteri',
       username_phone: phone,

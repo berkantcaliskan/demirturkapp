@@ -397,6 +397,14 @@ String formatCurrency(double amount) {
   return '${amount < 0 ? '-' : ''}${buffer.toString()},${decPart.toString().padLeft(2, '0')} ₺';
 }
 
+/// Whole-lira summaries without silently discarding a real fractional balance.
+String formatBalanceCurrency(double amount) {
+  final formatted = formatCurrency(amount);
+  return formatted.endsWith(',00 ₺')
+      ? formatted.replaceFirst(',00 ₺', ' ₺')
+      : formatted;
+}
+
 String formatDate(DateTime date) {
   const months = [
     'Ocak',

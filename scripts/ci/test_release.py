@@ -8,7 +8,7 @@ class ReleaseMetadataTest(unittest.TestCase):
     def test_rerun_preserves_version_but_increases_both_build_numbers(self):
         first = version_metadata('version: 1.0.15+15\n', 12, 1, 100000)
         retry = version_metadata('version: 1.0.15+15\n', 12, 2, 100000)
-        self.assertEqual(first['version'], '1.0.27')
+        self.assertEqual(first['version'], '1.0.15')
         self.assertEqual(retry['version'], first['version'])
         self.assertGreater(int(retry['android_build']), int(first['android_build']))
         self.assertEqual(retry['ios_build'], '12.2')
@@ -17,7 +17,14 @@ class ReleaseMetadataTest(unittest.TestCase):
         first = version_metadata('version: 1.0.15+15', 1, 99, 100000)
         second = version_metadata('version: 1.0.15+15', 2, 1, 100000)
         self.assertGreater(int(second['android_build']), int(first['android_build']))
-        self.assertEqual(second['version'], '1.0.17')
+        self.assertEqual(second['version'], '1.0.15')
+
+    def test_patch_build_keeps_requested_public_version(self):
+        first = version_metadata('version: 1.0.22+22', 8, 1, 100000)
+        second = version_metadata('version: 1.0.22+22', 9, 1, 100000)
+        self.assertEqual(first['version'], '1.0.22')
+        self.assertEqual(second['version'], first['version'])
+        self.assertNotEqual(first['ios_build'], second['ios_build'])
 
     def test_invalid_build_numbers_fail_before_store_submission(self):
         for run, attempt, base in [(0, 1, 100000), (1, 100, 100000), (10000, 1, 100000), (1, 1, 2100000000)]:

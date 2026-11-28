@@ -37,6 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordFocusNode = FocusNode();
 
   bool _isRegistering = false;
+  bool _privacyAccepted = false;
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   bool _awaitingOtp = false;
@@ -106,6 +107,13 @@ class _AuthScreenState extends State<AuthScreen> {
     }
 
     if (!_formKey.currentState!.validate()) return;
+    if (_isRegistering && !_privacyAccepted) {
+      _showMessage(
+        'Devam etmek için Gizlilik Politikası’nı okuyup kabul edin.',
+        isError: true,
+      );
+      return;
+    }
 
     final config = BackendConfig.fromEnvironment();
     if (!config.isConfigured) {
@@ -164,6 +172,7 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text,
           fullName: _nameController.text.trim(),
           email: _emailController.text.trim(),
+          privacyAccepted: _privacyAccepted,
         );
         if (response.session == null || response.user == null) {
           _showMessage(
@@ -228,6 +237,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _passwordController.clear();
     setState(() {
       _isRegistering = registering ?? _isRegistering;
+      _privacyAccepted = false;
       _awaitingOtp = false;
       _resetPasswordFlow = false;
       _resetPasswordReady = false;
@@ -558,6 +568,57 @@ class _AuthScreenState extends State<AuthScreen> {
                                         : null,
                                   ),
                                 ],
+                                if (_isRegistering)
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Checkbox(
+                                        key: const ValueKey(
+                                          'privacy-acceptance',
+                                        ),
+                                        value: _privacyAccepted,
+                                        onChanged: _isLoading
+                                            ? null
+                                            : (value) => setState(
+                                                () => _privacyAccepted =
+                                                    value ?? false,
+                                              ),
+                                      ),
+                                      Expanded(
+                                        child: Wrap(
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            TextButton(
+                                              onPressed: () => openCompanyLink(
+                                                context,
+                                                companyPrivacy,
+                                              ),
+                                              child: const Text(
+                                                'Gizlilik Politikası’nı',
+                                              ),
+                                            ),
+                                            GestureDetector(
+                                              onTap: _isLoading
+                                                  ? null
+                                                  : () => setState(
+                                                      () => _privacyAccepted =
+                                                          !_privacyAccepted,
+                                                    ),
+                                              child: Text(
+                                                'okudum ve kabul ediyorum.',
+                                                style: TextStyle(
+                                                  color: secondary,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 const SizedBox(height: 19),
                                 Center(
                                   child: SizedBox(
