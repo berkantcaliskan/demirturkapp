@@ -82,8 +82,9 @@ pinned to commit IDs. The older manual APK workflow also uses the restricted
 
 ## Version numbers and retries
 
-The public version is `pubspec major.minor.(patch + workflow run number)`;
-starting from V15, run 1 produces `1.0.16`. Android uses
+The public version is the exact `major.minor.patch` in `pubspec.yaml`. Increase
+that version when starting a new public release; fixes may upload another build
+of the same public version while it remains in testing. Android uses
 `ANDROID_BUILD_BASE + run_number * 100 + run_attempt`. iOS uses
 `run_number.run_attempt`. A retry keeps the public version and increments the
 build number. Use **Re-run all jobs**, not just failed jobs, so prepare runs

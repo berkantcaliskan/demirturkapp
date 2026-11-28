@@ -26,8 +26,8 @@ AppState demoFixture() => AppState()
           'amount': i <= 30
               ? 35000
               : i <= 35
-              ? 116666.67
-              : 116666.65,
+              ? 116667
+              : 116665,
           'status': i <= 3 ? 'paid' : 'pending',
           'due_date': DateTime(2026, 9 + i - 1, 13).toIso8601String(),
         },

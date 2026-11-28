@@ -385,13 +385,15 @@ class MainShell extends StatefulWidget {
   final AppState appState;
   final Future<void> Function() onLogout;
   final bool connectBackend;
+  final int initialCustomerTabIndex;
 
   const MainShell({
     super.key,
     required this.appState,
     required this.onLogout,
     this.connectBackend = true,
-  });
+    this.initialCustomerTabIndex = 0,
+  }) : assert(initialCustomerTabIndex >= 0 && initialCustomerTabIndex <= 4);
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -414,6 +416,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    _customerTabIndex = widget.initialCustomerTabIndex;
     if (widget.connectBackend &&
         BackendConfig.fromEnvironment().isConfigured &&
         Supabase.instance.client.auth.currentUser != null) {

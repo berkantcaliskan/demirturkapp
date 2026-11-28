@@ -28,7 +28,7 @@ def version_metadata(pubspec, run, attempt, android_base):
     if not source_build < android_build <= 2100000000:
         raise ValueError("ANDROID_BUILD_BASE must produce an increasing valid Android version code")
     return {
-        "version": f"{major}.{minor}.{patch + run}",
+        "version": f"{major}.{minor}.{patch}",
         "android_build": str(android_build),
         "ios_build": f"{run}.{attempt}",
     }

@@ -107,7 +107,7 @@ class CustomerNotesScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                formatCurrency(remaining),
+                formatBalanceCurrency(remaining),
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.w800,

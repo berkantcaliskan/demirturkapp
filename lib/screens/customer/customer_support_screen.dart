@@ -396,7 +396,7 @@ class _GeneralCompanyActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double buttonHeight = 52.0;
+    final buttonHeight = (MediaQuery.textScalerOf(context).scale(13.5) * 3.45 + 16).clamp(52.0, 240.0);
 
     return Row(
       children: [
@@ -424,7 +424,8 @@ class _GeneralCompanyActionRow extends StatelessWidget {
                     Flexible(
                       child: Text(
                         'Şimdi bir yetkiliyle mesajlaş',
-                        maxLines: 1,
+                        maxLines: 3,
+                        textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13.5,

@@ -15,6 +15,7 @@ class AuthRepository {
     required String password,
     required String fullName,
     required String email,
+    required bool privacyAccepted,
   }) async {
     try {
       await _client.functions.invoke(
@@ -24,6 +25,8 @@ class AuthRepository {
           'password': password,
           'fullName': fullName,
           'email': email,
+          'privacyAccepted': privacyAccepted,
+          'privacyPolicyVersion': '2026-11-28',
         },
       );
     } on FunctionException catch (error) {
