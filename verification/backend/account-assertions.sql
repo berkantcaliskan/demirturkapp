@@ -30,6 +30,7 @@ do $$ begin
   end if;
 end $$;
 reset role;
+
 update public.customers set contract_number='ACCOUNT-FIXTURE',contract_status='approved'
 where id=current_setting('audit.account_customer')::uuid;
 insert into public.support_tickets(id,customer_id,subject,category,channel)
@@ -68,5 +69,21 @@ do $$ begin
   if exists(select 1 from public.customers where contract_number='ACCOUNT-FIXTURE') or exists(select 1 from public.ticket_messages) then
     raise exception 'Reused phone inherited deleted customer records';
   end if;
+end $$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000003',false);
+select public.save_my_portal_preferences('{"theme_mode":"dark"}');
+select public.save_my_portal_preferences('{"text_size":"large"}');
+do $$ begin
+  if not exists(select 1 from public.user_preferences where user_id=auth.uid()
+    and settings->>'theme_mode'='dark' and settings->>'text_size'='large') then
+    raise exception 'Text size update lost theme preference';
+  end if;
+  begin
+    perform public.save_my_portal_preferences('{"text_size":"huge"}');
+    raise exception 'Unsupported text size accepted';
+  exception when invalid_parameter_value then null; end;
 end $$;
 reset role;

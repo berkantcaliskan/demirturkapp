@@ -8,6 +8,7 @@ import '../../services/app_state.dart';
 import '../../services/portal_repository.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../../widgets/customer_finance_card.dart';
+import '../../widgets/customer_installment_list.dart';
 import 'iban_and_statement_sheets.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
@@ -40,7 +41,9 @@ class CustomerHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final customer = appState.currentCustomer;
-    final notes = appState.customerNotes.where((n) => n.installmentIndex > 0).toList();
+    final notes = appState.customerNotes
+        .where((n) => n.installmentIndex > 0)
+        .toList();
     final total = appState.getCustomerTotalAmount(customer.id);
     final paid = appState.getCustomerPaidAmount(customer.id);
     final remaining = appState.getCustomerRemainingAmount(customer.id);
@@ -65,7 +68,7 @@ class CustomerHomeScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 100),
         children: [
           Text(
-            '${_timeBasedGreeting()} ${customer.firstName}',
+            '${customer.isDemo ? 'Merhaba' : _timeBasedGreeting()} ${customer.firstName}',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -136,7 +139,7 @@ class CustomerHomeScreen extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      '${_timeBasedGreeting()} ${customer.firstName}',
+                      '${customer.isDemo ? 'Merhaba' : _timeBasedGreeting()} ${customer.firstName}',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 20,
@@ -166,7 +169,12 @@ class CustomerHomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
 
-        CustomerFinanceCard(appState: appState, customerId: customer.id, repository: readOnly ? null : repository, compact: true),
+        CustomerFinanceCard(
+          appState: appState,
+          customerId: customer.id,
+          repository: readOnly ? null : repository,
+          compact: true,
+        ),
         // 2. HERO KART: Müşterinin Satın Aldığı Ev & Alt Metrik Barı (3B kenarlıksız, az renkli)
         _PurchasedHouseHeroCard(
           customer: customer,
@@ -282,180 +290,19 @@ class CustomerHomeScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Text(
-                        'Konut & senet',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppGlass.textMuted(context),
-                        ),
+              CustomerInstallmentList(
+                customer: customer,
+                notes: notes,
+                paginate: false,
+                onNoteTap: readOnly
+                    ? null
+                    : (note) => showUploadReceiptSheet(
+                        context,
+                        appState,
+                        repository: repository,
+                        preselectedNote: note,
                       ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'Vade tarihi',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppGlass.textMuted(context),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'Tutar',
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppGlass.textMuted(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
-              const SizedBox(height: 8),
-              Divider(height: 1, color: AppGlass.dividerColor(context)),
-              const SizedBox(height: 10),
-
-              ...notes.take(3).map((note) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: GestureDetector(
-                    onTap: readOnly
-                        ? null
-                        : () {
-                            if (note.status != NoteStatus.paid) {
-                              showUploadReceiptSheet(
-                                context,
-                                appState,
-                                repository: repository,
-                                preselectedNote: note,
-                              );
-                            }
-                          },
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppGlass.subtleSurface(context),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(11),
-                            child: SizedBox(
-                              width: 50,
-                              height: 40,
-                              child: Image.asset(
-                                customer.projectImageAsset,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 5,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${customer.projectTitle} • ${note.senetNo}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.2,
-                                    color: AppGlass.textPrimary(context),
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${note.installmentIndex}/${note.totalInstallments}. Elden Senet',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: AppGlass.textMuted(context),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            flex: 3,
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: note.status == NoteStatus.overdue
-                                        ? const Color(0xFFE11D48)
-                                        : AppGlass.textMuted(context),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    formatShortDate(note.dueDate),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppGlass.textSecondary(context),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            flex: 3,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  formatCompactCurrency(note.amount),
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppGlass.textPrimary(context),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                SizedBox(
-                                  width: 40,
-                                  height: 10,
-                                  child: CustomPaint(
-                                    painter: _MiniSparklinePainter(
-                                      color: AppGlass.textMuted(context),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
               const SizedBox(height: 4),
               Align(
                 alignment: Alignment.centerRight,
@@ -683,7 +530,7 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
               child: ImageFiltered(
                 imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                 child: Image.asset(
-                  customer.projectImageAsset,
+                  customer.projectHeroImageAsset,
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
                 ),
@@ -720,7 +567,7 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
             heightFactor: 1.0,
             child: ClipRect(
               child: Image.asset(
-                customer.projectImageAsset,
+                customer.projectHeroImageAsset,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
               ),
@@ -958,7 +805,7 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
           child: IgnorePointer(
             child: ClipPath(
               clipper: _BuildingTopOverhangClipper(
-                assetPath: customer.projectImageAsset,
+                assetPath: customer.projectHeroImageAsset,
                 topOverhang: topOverhang,
               ),
               child: buildProjectImage(),
@@ -1104,7 +951,9 @@ class _HeroFrostedMetricItem extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 5),
-        Row(
+        Wrap(
+          spacing: 4,
+          runSpacing: 3,
           children: [
             Container(
               width: 14,
@@ -1115,17 +964,14 @@ class _HeroFrostedMetricItem extends StatelessWidget {
               ),
               child: Icon(icon, size: 8.5, color: primaryColor),
             ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: labelColor,
-                ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+                color: labelColor,
               ),
             ),
           ],

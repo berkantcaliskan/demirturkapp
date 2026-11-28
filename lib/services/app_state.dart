@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
+import '../widgets/app_text_size.dart';
 import '../models/customer_finance.dart';
 
 class AppState extends ChangeNotifier {
   UserRole _currentRole = UserRole.customer;
   String _selectedCustomerId = '';
   ThemeMode _themeMode = ThemeMode.system;
+  AppTextSize _textSize = AppTextSize.medium;
+  AppTextSize get textSize => _textSize;
+  void setTextSize(AppTextSize size) {
+    if (_textSize == size) return;
+    _textSize = size;
+    notifyListeners();
+  }
+
   bool _hasRemoteNotifications = false;
   String? _localStaffName;
   final Map<String, CustomerFinance> _finances = {};
