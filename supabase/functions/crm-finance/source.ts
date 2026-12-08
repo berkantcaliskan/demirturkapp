@@ -1,6 +1,7 @@
 import { boundedJson, BridgeError } from './handler.ts'
+export const crmExportEndpoint = /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/mobile-finance-export$/
 export async function requestCrmFinance(body: Record<string, unknown>, endpoint: string, secret: string) {
-  if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/mobile-finance-export$/.test(endpoint) || secret.length < 32) throw new BridgeError('finance_setup_pending')
+  if (!crmExportEndpoint.test(endpoint) || secret.length < 32) throw new BridgeError('finance_setup_pending')
   const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-demirturk-bridge-key': secret }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000), redirect: 'error' })
   const result = await boundedJson(response, 2_000_000)
   if (!response.ok) {
