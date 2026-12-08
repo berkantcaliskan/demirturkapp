@@ -13,6 +13,10 @@ verify_jwt = true
 [functions.crm-finance-worker]
 verify_jwt = false
 
+# Called by e-Demirtürk only; authenticated in the handler with x-demirturk-bridge-key.
+[functions.crm-receipts]
+verify_jwt = false
+
 # Authenticated in the function with auth.getUser, including modern JWT keys.
 [functions.account-settings]
 verify_jwt = false
