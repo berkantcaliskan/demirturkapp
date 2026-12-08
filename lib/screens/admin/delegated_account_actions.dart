@@ -320,12 +320,21 @@ class _DelegatedPaymentsScreenState extends State<DelegatedPaymentsScreen> {
                           onPressed: () => _openReceipt(receiptPath),
                           child: const Text('Dekontu aç'),
                         ),
-                      TextButton(
-                        onPressed: _reviewing
-                            ? null
-                            : () => _review(payment['id'].toString()),
-                        child: const Text('İncele'),
-                      ),
+                      if (note?['crm_plan_id'] != null)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                          child: Text('Bu dekont e-Demirtürk’te onaylanır.'),
+                        )
+                      else
+                        TextButton(
+                          onPressed: _reviewing
+                              ? null
+                              : () => _review(payment['id'].toString()),
+                          child: const Text('İncele'),
+                        ),
                     ],
                   ),
                 ],

@@ -378,7 +378,7 @@ class PortalRepository {
       _client
           .from('payment_submissions')
           .select(
-            'id, receipt_object_path, customers(full_name), promissory_notes(note_number)',
+            'id, receipt_object_path, customers(full_name), promissory_notes(note_number, crm_plan_id)',
           )
           .eq('status', 'submitted')
           .order('submitted_at');
@@ -678,11 +678,11 @@ class PortalRepository {
     String? rejectionReason,
     String? paymentMethod,
   }) async {
-    if (approved) {
-      final note = await _client.from('promissory_notes').select().eq('id', noteId).single();
-      if (note['crm_plan_id'] != null) {
-        throw const FormatException('Tahsilatı e-Demirtürk’te kaydedip ödeme bilgilerini yenileyin.');
-      }
+    // CRM-linked notes: receipts and collections are decided in e-Demirtürk
+    // (the database rejects app decisions as well).
+    final note = await _client.from('promissory_notes').select('crm_plan_id').eq('id', noteId).single();
+    if (note['crm_plan_id'] != null) {
+      throw const FormatException('Bu dekont e-Demirtürk’te onaylanır.');
     }
     final submissions = await _client
         .from('payment_submissions')

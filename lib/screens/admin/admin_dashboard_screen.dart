@@ -377,6 +377,41 @@ class AdminDashboardScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  // Receipts of CRM-linked notes are decided in e-Demirtürk only.
+                  if (note.crmPlanId != null)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              CupertinoIcons.info_circle,
+                              size: 16,
+                              color: AppGlass.accentBlue(context),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Bu dekont e-Demirtürk’te onaylanır.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppGlass.textSecondary(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        IosGlassButton(
+                          isSecondaryGlass: true,
+                          icon: CupertinoIcons.refresh,
+                          label: 'CRM’den yenile',
+                          onTap: () => _refreshCrmFinance(context, note),
+                        ),
+                      ],
+                    )
+                  else
                   Row(
                     children: [
                       Expanded(
@@ -393,9 +428,8 @@ class AdminDashboardScreen extends StatelessWidget {
                         child: IosGlassButton(
                           color: const Color(0xFF30D158),
                           icon: CupertinoIcons.checkmark_alt_circle_fill,
-                          label: note.crmPlanId == null ? 'Ödemeyi Onayla' : 'CRM’den yenile',
+                          label: 'Ödemeyi Onayla',
                           onTap: () async {
-                            if (note.crmPlanId != null) { await _refreshCrmFinance(context, note); return; }
                             if (repository == null) {
                               appState.approveNotePayment(note.id);
                             } else {
