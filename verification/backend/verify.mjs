@@ -61,4 +61,12 @@ try {
 console.log('All migrations, authorization and CRM finance checks passed.');
 await db.exec(await readFile(new URL('./account-assertions.sql', import.meta.url), 'utf8'));
 console.log('Account deletion, stale token isolation, immutable email and phone reuse checks passed.');
+try {
+  await db.exec(await readFile(new URL('./transfer-assertions.sql', import.meta.url), 'utf8'));
+} catch (error) {
+  console.error(`CRM customer transfer SQL checks failed: ${error.code} ${error.message}\n${error.where ?? ''}`);
+  await db.close();
+  process.exit(1);
+}
+console.log('CRM customer transfer feed, claim, lockout, staff link and auto-attach checks passed.');
 await db.close();
