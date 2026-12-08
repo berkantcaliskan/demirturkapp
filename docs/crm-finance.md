@@ -72,7 +72,51 @@ This is Mobil's contract-assignment system for CRM customers; Mobil's own
    outside these functions.
 
 Payments are approved in e-Demirtürk; Mobil only displays the imported
-snapshot. The existing receipt-upload flow is unchanged.
+snapshot. Customers still upload receipts in the app (see below).
+
+## Receipts (dekont) on CRM-linked notes
+
+Customers upload receipts exactly as before (`payment_submissions`, bucket
+`payment-receipts`). For a note with `crm_plan_id` that is not `crm_archived`
+and is part of the customer's current `crm_finance_links`, the decision is
+made in e-Demirtürk through the `crm-receipts` Edge Function
+(`verify_jwt = false`; the handler requires `x-demirturk-bridge-key` equal to
+`CRM_MOBILE_BRIDGE_KEY`, compared in constant time; POST, JSON only, body
+≤ 4 KB). Responses are `Cache-Control: no-store`.
+
+| Request | Response |
+| --- | --- |
+| `{"action":"list"}` | `{"records":[{"id","submittedAt","amount","method","customerName","contractNumber","crmPlanId","crmNoteId","noteNumber","noteAmount","dueDate"}],"hasMore":bool}` |
+| `{"action":"receipt","id":uuid}` | `{"url":"<signed URL, 300 s>","contentType":"application/pdf"}` or 404 `not_found` |
+| `{"action":"decide","id":uuid,"decision":"approved","crmCollectionId":"…","reviewer":"…"}` | `{"status":"approved"}` |
+| `{"action":"decide","id":uuid,"decision":"rejected","reason":"…","reviewer":"…"}` | `{"status":"rejected"}` |
+
+- `list` returns submissions with status `submitted` only, oldest first, at most
+  100. `amount` is the note's open amount (`amount − crm_paid_amount`): the
+  upload form does not record a paid amount. `noteNumber` is the instalment
+  index, `dueDate` is `YYYY-MM-DD`, `method` is the customer's chosen method.
+- `receipt` works only for listed submissions; decided, non-CRM and archived
+  receipts return 404.
+- `decide` is idempotent: the same decision again returns the same status; a
+  different decision after one was made returns 409 `already_decided`.
+  Approval stores `crm_collection_id`, `crm_reviewer_name` and `reviewed_at`,
+  does **not** mark the note paid (the next CRM snapshot does) and clears
+  `crm_finance_links.last_attempt_at` so the worker refreshes that customer
+  on its next run. Rejection stores the reason and reopens the note.
+- Errors: 401 `unauthorized`, 405, 415 `unsupported_media_type`, 400
+  `invalid_request`, 413 `request_too_large`, 404 `not_found`, 409
+  `already_decided`, 503 `receipts_not_configured` / `receipts_unavailable`.
+  No database text, storage path or customer data is returned on errors.
+- Customer notifications: "Dekontunuz alındı" (Senet 3/12 için ödeme
+  bildiriminiz inceleniyor.), "Ödemeniz onaylandı" (… ödemeniz onaylandı. Ödeme
+  bilgileriniz kısa süre içinde güncellenecek.), "Dekontunuz incelendi" (the
+  rejection reason). CRM notes are labelled by instalment, not by the internal
+  `CRM-…` number. Mobil staff are told the receipt awaits approval in
+  e-Demirtürk.
+- The app shows "Bu dekont e-Demirtürk’te onaylanır." instead of approve/reject
+  for these receipts, and the database (`validate_payment_submission`) rejects
+  any app-side decision on them, including the delegated account action.
+  Receipts on non-CRM notes keep the existing in-app review.
 
 Known limits: a later CRM revision that changes the phone, national id or
 contract number of an already linked plan updates the transfer row only, not
@@ -152,7 +196,8 @@ and in-flight results from an old mapping. Refresh failure preserves validated
 data and shows its timestamp. Network reads have a 12-second timeout and a
 2 MB response cap. No receipt approval in the app can independently mark a
 CRM-controlled note paid: accounting must record the collection in e-Demirtürk.
-Receipt upload and review/rejection remain available in the portal.
+Receipt upload remains available in the portal; review of receipts on CRM
+notes happens in e-Demirtürk (see above).
 
 ### Rollout of the automatic transfer (not applied yet)
 
@@ -177,6 +222,21 @@ Do these in order, only after the finance bridge above is live:
 7. Smoke test with a test customer: worker response contains `feed`, the plan
    appears in **CRM aktarımları**, the customer claim links it, and the next
    worker run imports the snapshot.
+
+### Rollout of CRM receipt review (not applied yet)
+
+1. Mobile: apply `20261208140000_crm_receipt_review.sql` (after the transfer
+   migration). From then on, receipts on CRM notes can no longer be decided in
+   the app, so do this together with step 3.
+2. Mobile: deploy `crm-receipts` (config: `verify_jwt = false`). No new
+   secrets: it uses the existing `CRM_MOBILE_BRIDGE_KEY`; `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` are provided by the platform.
+3. CRM: point the receipt review screen at
+   `https://<mobile-project>.supabase.co/functions/v1/crm-receipts` with the
+   same bridge key (CRM-side work, not part of this repository).
+4. Decide any receipts already waiting on CRM notes through the CRM.
+5. Release an app build that hides the in-app buttons (older builds show them
+   but the database refuses the decision).
 
 ## Verification
 
