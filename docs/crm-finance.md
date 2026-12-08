@@ -7,7 +7,9 @@ accounts and financial records have not been changed by this implementation.
 ## Ownership and data flow
 
 e-Demirtürk is the financial source of truth. Its document templates, styling,
-internal notes, full identity numbers and addresses are not imported. The mobile
+internal notes and addresses are not imported. The finance DTO carries no full
+identity numbers; only the customer transfer feed below carries the national id,
+because matching requires it. The mobile
 app keeps its existing appearance and receives an allowlisted financial DTO:
 contract total, actual collected amount, remaining balance, planned deposit and
 down payments, actual prepayments, refunds, installments, partial payments,
@@ -17,8 +19,67 @@ A finance-authorized operator checks the customer's identity and approved
 contract, then uses **CRM ödeme eşleştirmesi** to select up to ten CRM plans for
 that customer. One CRM plan cannot be assigned to a second customer, including
 after unlinking. Correcting ownership requires a separately audited data repair;
-the ordinary UI cannot silently move financial history. No phone/name match
-automatically grants a new app account access to an existing contract.
+the ordinary UI cannot silently move financial history. A phone or name match
+alone never grants a new app account access to an existing contract; the
+automatic transfer below additionally requires the T.C. kimlik / vergi number.
+
+## Automatic customer transfer (CRM → Mobil)
+
+Saving a payment plan (senet) in e-Demirtürk transfers that customer to Mobil.
+This is Mobil's contract-assignment system for CRM customers; Mobil's own
+`S/YYYY######` numbering stays for contracts created in the portal.
+
+1. **Feed.** Each `crm-finance-worker` run first calls the CRM export with
+   `{"action":"feed"}` (then `afterTs`/`afterId` exactly as returned), at most
+   five pages of 50 plans per run, before the existing snapshot refresh. Every
+   record field is validated (`feed.ts` and again in SQL); one invalid record
+   rejects the whole page and the cursor does not move. Feed errors are
+   reported as fixed codes (`crm_feed_unauthorized`, `crm_feed_rejected`,
+   `crm_feed_unavailable`, `crm_feed_invalid`) and never stop the refresh.
+2. **Storage.** `portal_crm_ingest_transfers` (service role only) upserts into
+   `crm_customer_transfers` in one transaction: a higher `revision` wins, the
+   same or a lower one is ignored, and the page is accepted only if the cursor
+   it was requested with is still current (`portal_private.crm_transfer_feed_cursor`).
+   Phones are stored as `+905XXXXXXXXX`, like `customers.phone`.
+3. **Known customers.** A plan already mapped in `crm_plan_owners` stays with
+   that customer. A new plan whose phone **and** national id equal a plan
+   already linked to one customer is attached to that customer automatically
+   (`crm_finance_links` is extended; the worker imports the snapshot).
+4. **Customer claim.** A signed-in customer without an approved contract sees
+   **Sözleşmenizi bağlayın** when `my_crm_claim_status()` reports an open
+   transfer for the account's confirmed phone. `claim_crm_contract(p_national_id)`
+   uses only the caller's own auth phone. If phone and number both match, all
+   matching plans are linked: the CRM contract number, name, national id,
+   project and unit are written to the customer, the contract becomes approved
+   (the usual approval notification is sent), and `crm_finance_links` /
+   `crm_plan_owners` / the audit trail (`source = crm_auto_claim`) are updated.
+   The response is only `linked`, `not_found`, `locked` or `review`.
+5. **Lockout.** A wrong number counts against every open transfer of that
+   phone. After five failures the phone is locked for 24 hours and shown first
+   in the staff list; an expired lock restarts the count.
+6. **Conflicts.** If the CRM number already belongs to another Mobil customer or
+   pending contract, the customer already has a Mobil contract, the plan is
+   owned elsewhere, more than ten plans would be linked, or the account phone is
+   not confirmed, nothing is linked automatically. The transfer gets a
+   `review_reason` and the customer sees that accounting will link it.
+7. **Staff.** Finance staff open **CRM aktarımları** in the customer list. It
+   shows open transfers (locked and conflicting ones first, national id as the
+   last four digits only) with app accounts registered on the same phone.
+   **Bağla** calls `staff_link_crm_transfer` after the identity confirmation
+   (`link_method = staff`, audit `source = crm_staff_transfer`).
+8. **Numbers.** Mobil-issued `S/YYYY######` numbers skip any number reserved by
+   a CRM transfer, and a CRM number on a linked customer cannot be overwritten
+   outside these functions.
+
+Payments are approved in e-Demirtürk; Mobil only displays the imported
+snapshot. The existing receipt-upload flow is unchanged.
+
+Known limits: a later CRM revision that changes the phone, national id or
+contract number of an already linked plan updates the transfer row only, not
+the linked customer. `my_crm_claim_status` tells an account whether a transfer
+exists for its phone; because registration has no SMS check, someone who
+registers another person's phone learns that a CRM contract exists, but still
+needs the national id (five attempts per 24 hours).
 
 `mobile-finance-export` runs in the CRM project. Its company scope comes only
 from server configuration. A dedicated bridge key permits only this export API;
@@ -93,6 +154,30 @@ data and shows its timestamp. Network reads have a 12-second timeout and a
 CRM-controlled note paid: accounting must record the collection in e-Demirtürk.
 Receipt upload and review/rejection remain available in the portal.
 
+### Rollout of the automatic transfer (not applied yet)
+
+Do these in order, only after the finance bridge above is live:
+
+1. CRM: deploy the `mobile-finance-export` version that implements the `feed`
+   action (same bridge key header, no new CRM secrets).
+2. Mobile: apply `20261208130000_crm_customer_transfers.sql` (after
+   `20261127135910_crm_finance_bridge.sql` and the 20261128 migrations).
+3. Mobile: redeploy `crm-finance-worker` (now pulls the feed) and `crm-finance`
+   (only a shared helper moved). No new secrets: the feed uses the existing
+   `CRM_FINANCE_EXPORT_URL`, `CRM_MOBILE_BRIDGE_KEY` and
+   `CRM_FINANCE_WORKER_SECRET`.
+4. Cron: no new job. The per-minute job from
+   `supabase/rollout/enable-crm-finance-sync.sql` now also runs the feed
+   (up to 250 plans per minute). The first runs backfill the CRM history.
+5. Before enabling the job, review existing customers: plans of customers who
+   already have a Mobil contract stay open in **CRM aktarımları** and need a
+   staff link.
+6. Release an app build containing the claim card and staff list. Older
+   builds keep working; the new RPCs report "nothing to claim" if missing.
+7. Smoke test with a test customer: worker response contains `feed`, the plan
+   appears in **CRM aktarımları**, the customer claim links it, and the next
+   worker run imports the snapshot.
+
 ## Verification
 
 Mobile: `flutter analyze --no-fatal-infos`, `flutter test`, then
@@ -107,6 +192,12 @@ covers the money calculations and export authentication contract.
 
 SQL tests use PGlite with synthetic records, not production data. They check
 roles, RLS, cross-customer isolation, canonical note filtering, repeat imports,
-late responses, changed mappings and historical ownership. They do not replace
+late responses, changed mappings and historical ownership.
+`transfer-assertions.sql` covers the customer transfer: feed idempotency and
+revisions, stale cursors, invalid pages, blocked re-ownership, phone + national
+id claims, wrong-phone and wrong-number attempts, the 24-hour lock, contract
+number conflicts, staff links, automatic attachment of later plans and Mobil
+number issuing around CRM numbers. `test/backend/crm_feed.test.ts` covers the
+feed client and `test/crm_transfer_test.dart` the app UI. They do not replace
 a live two-project smoke test, a multi-session concurrency test or a device
 notification test after deployment.
