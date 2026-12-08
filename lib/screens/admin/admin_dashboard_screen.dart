@@ -12,6 +12,7 @@ import '../../services/upload_policy.dart';
 import '../../utils/turkish_phone_input_formatter.dart';
 import '../../widgets/contract_document_button.dart';
 import '../../widgets/crm_finance_link_button.dart';
+import '../../widgets/crm_transfer_review_sheet.dart';
 import '../../widgets/contract_document_upload_button.dart';
 import 'admin_support_inbox_screen.dart';
 import '../../widgets/website_blurred_background.dart';
@@ -813,15 +814,29 @@ class AdminDashboardScreen extends StatelessWidget {
         if (!processOnly &&
             repository != null &&
             appState.currentRole.canManageAllCustomers) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IosGlassButton(
-              onTap: () => _showAccountLinkReview(context),
-              icon: CupertinoIcons.link,
-              label: 'Bekleyen hesap eşleşmeleri',
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-              borderRadius: 18,
-            ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              IosGlassButton(
+                onTap: () => _showAccountLinkReview(context),
+                icon: CupertinoIcons.link,
+                label: 'Bekleyen hesap eşleşmeleri',
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                borderRadius: 18,
+              ),
+              IosGlassButton(
+                onTap: () => showCrmTransferReview(
+                  context,
+                  repository: repository!,
+                  onChanged: _refreshCustomers,
+                ),
+                icon: CupertinoIcons.arrow_down_doc,
+                label: 'CRM aktarımları',
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                borderRadius: 18,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
         ],

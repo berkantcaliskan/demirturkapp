@@ -72,6 +72,58 @@ class PortalRepository {
     await _financeAction({'action': planIds.isEmpty ? 'unlink' : 'link', 'customerId': customerId, 'planIds': planIds});
   }
 
+  /// Whether a CRM contract transferred for the signed-in customer's own phone
+  /// is waiting to be linked. The server never returns CRM data here.
+  Future<CrmClaimStatus> loadCrmClaimStatus() async {
+    try {
+      final result = await _client.rpc('my_crm_claim_status');
+      return CrmClaimStatus.fromJson(result);
+    } on PostgrestException catch (error) {
+      // Backend not migrated yet: behave as if nothing is waiting.
+      if (['42883', 'PGRST202'].contains(error.code)) return CrmClaimStatus.none;
+      rethrow;
+    }
+  }
+
+  /// Returns 'linked', 'not_found', 'locked' or 'review'.
+  Future<String> claimCrmContract(String nationalId) async {
+    final result = await _client.rpc(
+      'claim_crm_contract',
+      params: {'p_national_id': nationalId.trim()},
+    );
+    final status = result?.toString() ?? '';
+    return crmClaimResults.contains(status) ? status : 'not_found';
+  }
+
+  Future<List<Map<String, dynamic>>> loadCrmTransfers() async {
+    final result = await _client.rpc('staff_list_crm_transfers');
+    return (result as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  Future<void> linkCrmTransfer({
+    required String planId,
+    required String customerId,
+  }) async {
+    try {
+      await _client.rpc(
+        'staff_link_crm_transfer',
+        params: {'p_plan_id': planId, 'p_customer_id': customerId},
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == '42501') rethrow;
+      const prefix = 'crm_transfer_';
+      final reason = error.message.startsWith(prefix)
+          ? error.message.substring(prefix.length)
+          : null;
+      throw FormatException(
+        crmTransferReasonText(reason) ?? 'Aktarım bağlanamadı. Tekrar deneyin.',
+      );
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _allRows(
     Future<List<Map<String, dynamic>>> Function(int start, int end) page,
   ) async {
@@ -942,3 +994,49 @@ String _normalizeTurkishPhone(String value) {
   if (digits.length == 10) return '+90$digits';
   return value.trim();
 }
+
+const crmClaimResults = {'linked', 'not_found', 'locked', 'review'};
+
+/// Coarse CRM transfer state for the signed-in customer.
+class CrmClaimStatus {
+  const CrmClaimStatus({
+    required this.claimable,
+    required this.locked,
+    required this.review,
+  });
+
+  static const none = CrmClaimStatus(
+    claimable: false,
+    locked: false,
+    review: false,
+  );
+
+  factory CrmClaimStatus.fromJson(Object? value) {
+    final map = value is Map ? value : const {};
+    return CrmClaimStatus(
+      claimable: map['claimable'] == true,
+      locked: map['locked'] == true,
+      review: map['review'] == true,
+    );
+  }
+
+  final bool claimable;
+  final bool locked;
+  final bool review;
+  bool get visible => claimable || locked || review;
+}
+
+/// Turkish text for a CRM transfer that could not be linked automatically.
+String? crmTransferReasonText(String? reason) => switch (reason) {
+  'contract_number_conflict' =>
+    'Bu sözleşme numarası Mobil’de başka bir kayıtta kullanılıyor.',
+  'plan_owned' => 'Bu ödeme planı başka bir müşteriye bağlı.',
+  'too_many_plans' => 'Bir müşteriye en fazla 10 ödeme planı bağlanabilir.',
+  'customer_has_contract' => 'Müşterinin Mobil’de başka bir sözleşmesi var.',
+  'account_phone_mismatch' =>
+    'Hesabın telefon numarası doğrulanmamış veya kayıtla uyuşmuyor.',
+  'staff_account' => 'Personel hesabı müşteri olarak bağlanamaz.',
+  'customer_missing' => 'Uygulama hesabı bulunamadı.',
+  'transfer_changed' => 'Aktarım değişti. Listeyi yenileyin.',
+  _ => null,
+};

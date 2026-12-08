@@ -26,6 +26,7 @@ import 'screens/admin/admin_support_inbox_screen.dart';
 import 'screens/admin/account_preview_screen.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
+import 'widgets/crm_contract_claim_card.dart';
 import 'widgets/app_text_size.dart';
 
 Future<void> main() async {
@@ -1467,6 +1468,18 @@ class _MainShellState extends State<MainShell> {
         ? Column(
             children: [
               _buildPendingContractBanner(),
+              if (_customerTabIndex == 0 && _portalRepository != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: CrmContractClaimCard(
+                      repository: _portalRepository!,
+                      onLinked: _loadPortalData,
+                    ),
+                  ),
+                ),
               Expanded(child: page),
             ],
           )
