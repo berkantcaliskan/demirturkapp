@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:senet_takip/services/app_state.dart';
 import 'package:senet_takip/services/portal_repository.dart';
 import 'package:senet_takip/widgets/crm_contract_claim_card.dart';
 import 'package:senet_takip/widgets/crm_transfer_review_sheet.dart';
@@ -31,7 +32,7 @@ class FakeTransferRepository extends PortalRepository {
   @override
   Future<List<Map<String, dynamic>>> loadCrmTransfers() async => [
     {
-      'planId': 'plan-1',
+      'recordId': 'record-1',
       'fullName': 'Ayşe Aktarım',
       'phone': '+905551112233',
       'nationalIdSuffix': '8901',
@@ -54,10 +55,10 @@ class FakeTransferRepository extends PortalRepository {
 
   @override
   Future<void> linkCrmTransfer({
-    required String planId,
+    required String recordId,
     required String customerId,
   }) async {
-    links.add('$planId>$customerId');
+    links.add('$recordId>$customerId');
   }
 }
 
@@ -87,18 +88,30 @@ void main() {
     expect(status.locked, isFalse);
     expect(CrmClaimStatus.fromJson(null).visible, isFalse);
     expect(crmTransferReasonText('contract_number_conflict'), contains('sözleşme numarası'));
+    expect(crmTransferReasonText('identity_missing'), contains('T.C.'));
     expect(crmTransferReasonText('unknown'), isNull);
+  });
+
+  test('The sign-up number is used once and forgotten with the session', () {
+    final state = AppState();
+    addTearDown(state.dispose);
+    state.registrationNationalId = '12345678901';
+    expect(state.takeRegistrationNationalId(), '12345678901');
+    expect(state.takeRegistrationNationalId(), isNull);
+    state.registrationNationalId = '12345678901';
+    state.clearSessionData();
+    expect(state.takeRegistrationNationalId(), isNull);
   });
 
   testWidgets('Card stays hidden without a claimable transfer', (tester) async {
     await pumpCard(tester, FakeTransferRepository());
-    expect(find.text('Sözleşmenizi bağlayın'), findsNothing);
+    expect(find.text('Kaydınız hazır'), findsNothing);
   });
 
   testWidgets('Only 10-11 digit numbers can be submitted; a mismatch shows a clear message', (tester) async {
     final repository = FakeTransferRepository(status: claimable, results: ['not_found', 'locked']);
     await pumpCard(tester, repository);
-    expect(find.text('Sözleşmenizi bağlayın'), findsOneWidget);
+    expect(find.text('Kaydınız hazır'), findsOneWidget);
     final field = find.byKey(const ValueKey('crm-claim-national-id'));
     expect(tester.widget<TextField>(field).keyboardType, TextInputType.number);
 
@@ -116,7 +129,7 @@ void main() {
 
     await tester.tap(claimButton);
     await tester.pumpAndSettle();
-    expect(find.text('Çok fazla deneme yapıldı. Muhasebe ekibimiz sözleşmenizi bağlayacak.'), findsOneWidget);
+    expect(find.textContaining('Çok fazla deneme yapıldı.'), findsOneWidget);
     expect(find.byKey(const ValueKey('crm-claim-national-id')), findsNothing);
   });
 
@@ -139,7 +152,7 @@ void main() {
     await tester.tap(claimButton);
     await tester.pumpAndSettle();
     expect(linked, 1);
-    expect(find.text('Sözleşmenizi bağlayın'), findsNothing);
+    expect(find.text('Kaydınız hazır'), findsNothing);
   });
 
   testWidgets('Finance staff see locked transfers and link them after confirming identity', (tester) async {
@@ -158,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kimliği kontrol ettim, bağla'));
     await tester.pumpAndSettle();
-    expect(repository.links, ['plan-1>customer-1']);
+    expect(repository.links, ['record-1>customer-1']);
     expect(find.text('Bağlanmayı bekleyen aktarım yok.'), findsOneWidget);
   });
 }

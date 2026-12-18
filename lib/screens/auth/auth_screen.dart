@@ -32,6 +32,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _phoneController = TextEditingController();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _nationalIdController = TextEditingController();
   final _passwordController = TextEditingController();
   final _otpController = TextEditingController();
   final _passwordFocusNode = FocusNode();
@@ -73,6 +74,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _phoneController.dispose();
     _nameController.dispose();
     _emailController.dispose();
+    _nationalIdController.dispose();
     _passwordController.dispose();
     _otpController.dispose();
     _passwordFocusNode.dispose();
@@ -182,6 +184,11 @@ class _AuthScreenState extends State<AuthScreen> {
           return;
         }
         widget.onAuthenticated?.call(UserRole.customer);
+        // Set after the session reset above; the portal uses it on first load.
+        final nationalId = _nationalIdController.text;
+        if (nationalId.isNotEmpty) {
+          widget.appState.registrationNationalId = nationalId;
+        }
       } else {
         final response = await auth.signIn(
           phone: phone,
@@ -465,6 +472,40 @@ class _AuthScreenState extends State<AuthScreen> {
                                           : 'Geçerli bir Türkiye telefon numarası girin.';
                                     },
                                   ),
+                                if (_isRegistering) ...[
+                                  const SizedBox(height: 13),
+                                  _AuthField(
+                                    key: const ValueKey('register-national-id'),
+                                    controller: _nationalIdController,
+                                    label: 'T.C. kimlik / vergi no (isteğe bağlı)',
+                                    hint: '10 veya 11 haneli numara',
+                                    icon: CupertinoIcons.person_crop_square,
+                                    fill: fieldFill,
+                                    foreground: foreground,
+                                    muted: muted,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(11),
+                                    ],
+                                    validator: (value) =>
+                                        RegExp(r'^(\d{10,11})?$')
+                                            .hasMatch(value ?? '')
+                                        ? null
+                                        : 'Numara 10 veya 11 haneli olmalı.',
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 5),
+                                    child: Text(
+                                      'Müşterimizseniz girin; sözleşmeniz, senetleriniz ve ödemeleriniz hesabınıza hemen gelir.',
+                                      style: TextStyle(
+                                        color: secondary,
+                                        fontSize: 11.5,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 if (!_awaitingOtp || _resetPasswordReady) ...[
                                   const SizedBox(height: 13),
                                   _AuthField(

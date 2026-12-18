@@ -89,7 +89,7 @@ class CustomerHomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Sözleşmeniz onay bekliyor',
+                  'Henüz sözleşmeniz görünmüyor',
                   style: TextStyle(
                     color: AppGlass.textPrimary(context),
                     fontWeight: FontWeight.w700,

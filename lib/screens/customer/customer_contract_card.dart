@@ -17,8 +17,11 @@ class CustomerContractCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A contract saved without a number is still the customer's contract.
     final hasContract =
-        customer.contractNo.isNotEmpty && !customer.contractPending;
+        !customer.contractPending &&
+        (customer.contractNo.isNotEmpty ||
+            customer.contractDocumentPath != null);
     final currentRepository = repository;
     return GlassCard(
       padding: const EdgeInsets.all(16),
@@ -27,7 +30,9 @@ class CustomerContractCard extends StatelessWidget {
         children: [
           Text(
             hasContract
-                ? customer.contractNo
+                ? (customer.contractNo.isNotEmpty
+                      ? customer.contractNo
+                      : 'Sözleşmeniz')
                 : 'Henüz hesabınıza sözleşme eklenmedi.',
             style: TextStyle(
               fontWeight: FontWeight.w600,

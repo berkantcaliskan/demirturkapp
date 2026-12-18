@@ -6,9 +6,9 @@ import '../services/portal_repository.dart';
 import '../services/user_facing_error.dart';
 import 'website_blurred_background.dart';
 
-/// Shown to a customer without an approved contract when e-Demirtürk has
-/// transferred a contract for the account's phone number. Linking also needs
-/// the T.C. kimlik / vergi numarası, because registration has no SMS check.
+/// Shown to a customer whose e-Demirtürk record waits for the account's phone
+/// number but was not linked at sign-up. Linking also needs the T.C. kimlik /
+/// vergi numarası, because registration has no SMS check.
 class CrmContractClaimCard extends StatefulWidget {
   const CrmContractClaimCard({
     super.key,
@@ -32,9 +32,9 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
   static const notMatchedText =
       'Bilgiler eşleşmedi. T.C. kimlik veya vergi numaranızı kontrol edip tekrar deneyin.';
   static const lockedText =
-      'Çok fazla deneme yapıldı. Muhasebe ekibimiz sözleşmenizi bağlayacak.';
+      'Çok fazla deneme yapıldı. Yarın tekrar deneyebilir veya bizimle iletişime geçebilirsiniz.';
   static const reviewText =
-      'Bilgileriniz muhasebe ekibimize iletildi. Sözleşmeniz kısa süre içinde bağlanacak.';
+      'Kaydınızı bulduk. Muhasebe ekibimiz kontrol edip bilgilerinizi hesabınıza ekleyecek.';
 
   @override
   void initState() {
@@ -73,7 +73,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
       switch (result) {
         case 'linked':
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Sözleşmeniz hesabınıza bağlandı.')),
+            const SnackBar(content: Text('Bilgileriniz hesabınıza geldi.')),
           );
           setState(() => _status = CrmClaimStatus.none);
           await widget.onLinked();
@@ -102,7 +102,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
           () => _error = userFacingError(
             error,
             fallback:
-                'Sözleşme bağlanamadı. Bağlantınızı kontrol edip tekrar deneyin.',
+                'Bilgileriniz alınamadı. Bağlantınızı kontrol edip tekrar deneyin.',
           ),
         );
       }
@@ -133,7 +133,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Sözleşmenizi bağlayın',
+                  'Kaydınız hazır',
                   style: TextStyle(
                     color: AppGlass.textPrimary(context),
                     fontWeight: FontWeight.w700,
@@ -150,7 +150,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
             Text(reviewText, style: secondary)
           else ...[
             Text(
-              'Telefon numaranıza kayıtlı bir sözleşme bulduk. Hesabınıza bağlamak için T.C. kimlik veya vergi numaranızı girin.',
+              'Telefon numaranıza ait müşteri kaydını bulduk. Sözleşmenizi ve ödemelerinizi görmek için T.C. kimlik veya vergi numaranızı girin.',
               style: secondary,
             ),
             const SizedBox(height: 12),
@@ -185,7 +185,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(CupertinoIcons.checkmark_seal),
-                label: const Text('Sözleşmemi bağla'),
+                label: const Text('Bilgilerimi getir'),
               ),
             ),
           ],

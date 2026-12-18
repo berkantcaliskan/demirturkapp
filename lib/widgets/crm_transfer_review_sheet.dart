@@ -5,8 +5,7 @@ import '../services/portal_repository.dart';
 import '../services/user_facing_error.dart';
 import 'website_blurred_background.dart';
 
-/// Finance staff: CRM plans that arrived from e-Demirtürk but were not linked
-/// automatically (no app account yet, locked after failed attempts, or a
+/// Finance staff: customer records that arrived from e-Demirtürk but are not linked (no app account yet, locked after failed attempts, or a
 /// conflict that needs a person).
 Future<void> showCrmTransferReview(
   BuildContext context, {
@@ -39,7 +38,7 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
   List<Map<String, dynamic>> _rows = const [];
   bool _loading = true;
   String? _error;
-  String? _linkingPlanId;
+  String? _linkingRecordId;
 
   @override
   void initState() {
@@ -80,7 +79,7 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
       builder: (context) => AlertDialog(
         title: const Text('Aktarımı hesaba bağla'),
         content: Text(
-          '${transfer['fullName']} adına gelen ${transfer['contractNumber']} numaralı sözleşmeyi '
+          '${transfer['fullName']} adına e-Demirtürk’ten gelen kaydı '
           '${candidate['fullName']} (${candidate['phone']}) hesabına bağlamak üzeresiniz. '
           'SMS doğrulaması kullanılmadığı için kişinin kimliğini ayrıca kontrol ettiğinizi onaylayın.',
         ),
@@ -97,19 +96,19 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
       ),
     );
     if (approved != true || !mounted) return;
-    final planId = transfer['planId'].toString();
-    setState(() => _linkingPlanId = planId);
+    final recordId = transfer['recordId'].toString();
+    setState(() => _linkingRecordId = recordId);
     try {
       await widget.repository.linkCrmTransfer(
-        planId: planId,
+        recordId: recordId,
         customerId: candidate['customerId'].toString(),
       );
       if (!mounted) return;
       setState(
-        () => _rows = _rows.where((row) => row['planId'] != planId).toList(),
+        () => _rows = _rows.where((row) => row['recordId'] != recordId).toList(),
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sözleşme hesaba bağlandı.')),
+        const SnackBar(content: Text('Kayıt hesaba bağlandı.')),
       );
       await widget.onChanged?.call();
     } catch (error) {
@@ -125,7 +124,7 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _linkingPlanId = null);
+      if (mounted) setState(() => _linkingRecordId = null);
     }
   }
 
@@ -160,8 +159,8 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'e-Demirtürk’te senedi kaydedilen ve otomatik bağlanamayan müşteriler. '
-              'Telefon ve T.C. kimlik / vergi numarası birlikte eşleşirse müşteri sözleşmesini uygulamadan kendisi bağlar.',
+              'e-Demirtürk’te kaydı açılan ve henüz uygulama hesabına bağlanmayan müşteriler. '
+              'Müşteri aynı telefonla kaydolup T.C. kimlik / vergi numarasını girdiğinde kaydı kendiliğinden bağlanır.',
               style: TextStyle(
                 color: AppGlass.textSecondary(context),
                 fontSize: 12.5,
@@ -217,7 +216,7 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
       color: AppGlass.textSecondary(context),
       fontSize: 12.5,
     );
-    final busy = _linkingPlanId == transfer['planId'];
+    final busy = _linkingRecordId == transfer['recordId'];
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -235,8 +234,10 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
           const SizedBox(height: 4),
           Text(
             [
-              'Sözleşme ${transfer['contractNumber']}',
-              'Kimlik son 4: ${transfer['nationalIdSuffix']}',
+              if ((transfer['contractNumber']?.toString() ?? '').isNotEmpty)
+                'Sözleşme ${transfer['contractNumber']}',
+              if ((transfer['nationalIdSuffix']?.toString() ?? '').isNotEmpty)
+                'Kimlik son 4: ${transfer['nationalIdSuffix']}',
               if (project.isNotEmpty) project,
             ].join('\n'),
             style: secondary,
@@ -288,7 +289,7 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
                   ].join(' · '),
                 ),
                 trailing: FilledButton(
-                  onPressed: _linkingPlanId == null
+                  onPressed: _linkingRecordId == null
                       ? () => _link(transfer, candidate)
                       : null,
                   child: busy

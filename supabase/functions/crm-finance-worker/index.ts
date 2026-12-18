@@ -1,29 +1,47 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { validateSnapshot } from '../crm-finance/handler.ts'
 import { requestCrmFinance } from '../crm-finance/source.ts'
-import { fetchFeedPage, syncCrmFeed, type FeedCursor } from './feed.ts'
+import { fetchDocument, fetchFeedPage, syncCrmFeed, syncDocuments } from './feed.ts'
 import { createFinanceWorker } from './handler.ts'
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } })
 const endpoint = () => Deno.env.get('CRM_FINANCE_EXPORT_URL') ?? ''
 const bridgeKey = () => Deno.env.get('CRM_MOBILE_BRIDGE_KEY') ?? ''
 Deno.serve(createFinanceWorker({
   secret: Deno.env.get('CRM_FINANCE_WORKER_SECRET') ?? '',
-  // At most five feed pages (250 plans) per run; the rest continue on the next run.
+  // At most five feed pages (250 customer records) per run; the rest continue on the next run.
   feed: () => syncCrmFeed({
     maxPages: 5,
     cursor: async () => {
       const { data, error } = await admin.rpc('portal_crm_transfer_cursor')
       if (error) throw Error('cursor_failed')
-      return (data ?? null) as FeedCursor
+      return Number(data ?? 0)
     },
-    page: cursor => fetchFeedPage(cursor, endpoint(), bridgeKey()),
-    ingest: async (cursor, records) => {
-      const { data, error } = await admin.rpc('portal_crm_ingest_transfers', {
-        p_after_ts: cursor?.afterTs ?? null, p_after_id: cursor?.afterId ?? null, p_records: records,
-      })
+    page: after => fetchFeedPage(after, endpoint(), bridgeKey()),
+    ingest: async (after, records) => {
+      const { data, error } = await admin.rpc('portal_crm_ingest_transfers', { p_after: after, p_records: records })
       if (error) throw Error('ingest_failed')
-      return { afterTs: data.afterTs, afterId: data.afterId }
+      return Number(data.after)
     },
+  }),
+  documents: () => syncDocuments({
+    pending: async () => {
+      const { data, error } = await admin.rpc('portal_crm_pending_documents')
+      if (error) throw Error('documents_failed')
+      return data ?? []
+    },
+    download: document => fetchDocument(document, endpoint(), bridgeKey()),
+    upload: async (path, bytes, contentType) => {
+      const { error } = await admin.storage.from('customer-contracts').upload(path, bytes, { contentType, upsert: true })
+      if (error) throw Error('upload_failed')
+    },
+    publish: async args => {
+      const { data, error } = await admin.rpc('portal_crm_store_document', {
+        p_customer_id: args.customerId, p_key: args.key, p_path: args.path, p_name: args.name, p_content_type: args.contentType,
+      })
+      if (error) throw Error('publish_failed')
+      return data ?? null
+    },
+    remove: async path => { await admin.storage.from('customer-contracts').remove([path]) },
   }),
   claim: async () => {
     const { data, error } = await admin.rpc('portal_crm_sync_candidates')

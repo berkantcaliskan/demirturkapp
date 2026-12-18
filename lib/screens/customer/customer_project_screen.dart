@@ -40,7 +40,7 @@ class CustomerProjectScreen extends StatelessWidget {
             borderRadius: 22,
             padding: const EdgeInsets.all(18),
             child: const Text(
-              'Proje ve konut bilgileriniz sözleşmeniz onaylandığında burada görüntülenecek.',
+              'Proje ve konut bilgileriniz hesabınıza geldiğinde burada görüntülenecek.',
               style: TextStyle(
                 color: Color(0xFFA9A39A),
                 fontSize: 13,
