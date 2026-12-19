@@ -14,6 +14,7 @@ import '../../widgets/contract_document_button.dart';
 import '../../widgets/crm_finance_link_button.dart';
 import '../../widgets/contract_document_upload_button.dart';
 import 'admin_support_inbox_screen.dart';
+import 'project_videos_sheet.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../customer/customer_support_screen.dart';
 
@@ -819,6 +820,25 @@ class AdminDashboardScreen extends StatelessWidget {
               onTap: () => _showAccountLinkReview(context),
               icon: CupertinoIcons.link,
               label: 'Bekleyen hesap eşleşmeleri',
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+              borderRadius: 18,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (!processOnly &&
+            repository != null &&
+            appState.currentRole.canManageAllCustomers) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IosGlassButton(
+              onTap: () => showProjectVideosSheet(
+                context,
+                repository: repository!,
+                customers: appState.customers,
+              ),
+              icon: CupertinoIcons.play_rectangle,
+              label: 'Projelere video ekle',
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
               borderRadius: 18,
             ),

@@ -54,7 +54,7 @@ class SenetTakipApp extends StatefulWidget {
 class _SenetTakipAppState extends State<SenetTakipApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final AppState _appState = AppState();
-  static const String _fontFamily = 'Plus Jakarta Sans';
+  static const String _fontFamily = 'Inter';
   bool _isAuthenticated = false;
   bool _startupComplete = false;
   StreamSubscription<AuthState>? _authSubscription;

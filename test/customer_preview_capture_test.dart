@@ -15,10 +15,8 @@ import 'package:senet_takip/widgets/website_blurred_background.dart';
 
 void main() {
   setUpAll(() async {
-    final loader = FontLoader('Plus Jakarta Sans')
-      ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-ExtraBold.ttf'));
+    final loader = FontLoader('Inter')
+      ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
     await loader.load();
     await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
           rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
@@ -29,10 +27,7 @@ void main() {
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     for (final family in ['.SF Pro Text', '.SF Pro Display']) {
       await (FontLoader(family)
-            ..addFont(
-              rootBundle.load('assets/fonts/PlusJakartaSans-Regular.ttf'),
-            )
-            ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
+            ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf')))
           .load();
     }
   });
@@ -51,10 +46,10 @@ void main() {
             final state = demoFixture();
             addTearDown(state.dispose);
             final key = GlobalKey();
-            const font = TextStyle(fontFamily: 'Plus Jakarta Sans');
+            const font = TextStyle(fontFamily: 'Inter');
             final theme = ThemeData(
               brightness: brightness,
-              fontFamily: 'Plus Jakarta Sans',
+              fontFamily: 'Inter',
               cupertinoOverrideTheme: const CupertinoThemeData(
                 textTheme: CupertinoTextThemeData(
                   textStyle: font,

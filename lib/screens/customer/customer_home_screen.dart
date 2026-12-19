@@ -1096,7 +1096,7 @@ class _DualWaveChartPainter extends CustomPainter {
         text: TextSpan(
           text: labels[i],
           style: TextStyle(
-            fontFamily: 'Plus Jakarta Sans',
+            fontFamily: 'Inter',
             color: isDark
                 ? Colors.white.withValues(alpha: 0.45)
                 : const Color(0xFF94A3B8),
@@ -1228,7 +1228,7 @@ class _DualWaveChartPainter extends CustomPainter {
       text: TextSpan(
         text: highlightText,
         style: TextStyle(
-          fontFamily: 'Plus Jakarta Sans',
+          fontFamily: 'Inter',
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           fontSize: 9.5,
           fontWeight: FontWeight.w700,

@@ -59,6 +59,8 @@ try {
   process.exit(1);
 }
 console.log('All migrations, authorization and CRM finance checks passed.');
+await db.exec(await readFile(new URL('./project-video-assertions.sql', import.meta.url), 'utf8'));
+console.log('Project video visibility checks passed.');
 await db.exec(await readFile(new URL('./account-assertions.sql', import.meta.url), 'utf8'));
 console.log('Account deletion, stale token isolation, immutable email and phone reuse checks passed.');
 await db.close();

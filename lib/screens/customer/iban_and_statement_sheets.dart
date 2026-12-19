@@ -243,7 +243,7 @@ void showIbanSheet(BuildContext context, AppState appState) {
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 0.4,
-                                      fontFamily: 'Plus Jakarta Sans',
+                                      fontFamily: 'Inter',
                                       color: textPrimary,
                                     ),
                                   ),

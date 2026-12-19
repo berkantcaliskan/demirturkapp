@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/project_video.dart';
 import '../utils/turkish_phone_input_formatter.dart';
 import 'upload_policy.dart';
 
@@ -71,6 +72,51 @@ class PortalRepository {
   Future<void> linkCrmFinancePlans(String customerId, List<String> planIds) async {
     await _financeAction({'action': planIds.isEmpty ? 'unlink' : 'link', 'customerId': customerId, 'planIds': planIds});
   }
+
+  /// Videos of [projectName], or of every project the signed-in account may
+  /// see. The server limits customers to the project on their own contract.
+  Future<List<ProjectVideo>> loadProjectVideos({String? projectName}) async {
+    try {
+      final rows = await _allRows((start, end) {
+        final query = _client
+            .from('project_videos')
+            .select('id, project_name, title, instagram_url');
+        return (projectName == null
+                ? query
+                : query.eq('project_key', projectKey(projectName)))
+            .order('created_at', ascending: false)
+            .order('id')
+            .range(start, end);
+      });
+      return rows.map(ProjectVideo.fromRow).toList();
+    } on PostgrestException catch (error) {
+      // Backend not migrated yet: behave as if there are no videos.
+      if (['42P01', 'PGRST205'].contains(error.code)) return [];
+      rethrow;
+    }
+  }
+
+  Future<void> addProjectVideo({
+    required String projectName,
+    required String title,
+    required String url,
+  }) async {
+    try {
+      await _client.from('project_videos').insert({
+        'project_name': projectName.trim(),
+        'title': title.trim(),
+        'instagram_url': url,
+      });
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        throw const FormatException('Bu video bu projeye zaten eklenmiş.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteProjectVideo(String id) =>
+      _client.from('project_videos').delete().eq('id', id);
 
   Future<List<Map<String, dynamic>>> _allRows(
     Future<List<Map<String, dynamic>>> Function(int start, int end) page,

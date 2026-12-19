@@ -176,7 +176,7 @@ TextStyle _projectHeading(
   double size, {
   FontWeight weight = FontWeight.w700,
 }) => TextStyle(
-  fontFamily: 'Plus Jakarta Sans',
+  fontFamily: 'Inter',
   fontWeight: weight,
   fontSize: size,
   height: 1.03,
