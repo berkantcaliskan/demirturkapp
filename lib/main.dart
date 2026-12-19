@@ -57,10 +57,50 @@ class SenetTakipApp extends StatefulWidget {
   State<SenetTakipApp> createState() => _SenetTakipAppState();
 }
 
+const _fontFamily = 'Inter';
+
+/// Theme shared by the app and the local preview.
+ThemeData buildAppTheme(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  final seed = isDark ? const Color(0xFF211F1D) : const Color(0xFF1E293B);
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    fontFamily: _fontFamily,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
+    colorScheme: ColorScheme.fromSeed(
+      brightness: brightness,
+      seedColor: seed,
+      primary: seed,
+      surface: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
+    ),
+  );
+
+  const cupertinoFontStyle = TextStyle(fontFamily: _fontFamily);
+
+  return withQuietTouch(base).copyWith(
+    textTheme: base.textTheme.apply(fontFamily: _fontFamily),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: _fontFamily),
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      primaryColor: Color(0xFF1E293B),
+      textTheme: CupertinoTextThemeData(
+        textStyle: cupertinoFontStyle,
+        actionTextStyle: cupertinoFontStyle,
+        tabLabelTextStyle: cupertinoFontStyle,
+        navTitleTextStyle: cupertinoFontStyle,
+        navLargeTitleTextStyle: cupertinoFontStyle,
+        navActionTextStyle: cupertinoFontStyle,
+        pickerTextStyle: cupertinoFontStyle,
+        dateTimePickerTextStyle: cupertinoFontStyle,
+      ),
+    ),
+  );
+}
+
 class _SenetTakipAppState extends State<SenetTakipApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final AppState _appState = AppState();
-  static const String _fontFamily = 'Inter';
   bool _isAuthenticated = false;
   bool _startupComplete = false;
   StreamSubscription<AuthState>? _authSubscription;
@@ -167,44 +207,6 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
     }
   }
 
-  ThemeData _buildTheme(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final seed = isDark ? const Color(0xFF211F1D) : const Color(0xFF1E293B);
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      fontFamily: _fontFamily,
-      scaffoldBackgroundColor: Colors.transparent,
-      canvasColor: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
-      colorScheme: ColorScheme.fromSeed(
-        brightness: brightness,
-        seedColor: seed,
-        primary: seed,
-        surface: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
-      ),
-    );
-
-    const cupertinoFontStyle = TextStyle(fontFamily: _fontFamily);
-
-    return withQuietTouch(base).copyWith(
-      textTheme: base.textTheme.apply(fontFamily: _fontFamily),
-      primaryTextTheme: base.primaryTextTheme.apply(fontFamily: _fontFamily),
-      cupertinoOverrideTheme: const CupertinoThemeData(
-        primaryColor: Color(0xFF1E293B),
-        textTheme: CupertinoTextThemeData(
-          textStyle: cupertinoFontStyle,
-          actionTextStyle: cupertinoFontStyle,
-          tabLabelTextStyle: cupertinoFontStyle,
-          navTitleTextStyle: cupertinoFontStyle,
-          navLargeTitleTextStyle: cupertinoFontStyle,
-          navActionTextStyle: cupertinoFontStyle,
-          pickerTextStyle: cupertinoFontStyle,
-          dateTimePickerTextStyle: cupertinoFontStyle,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -218,8 +220,8 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
             scrollbars: false,
           ),
           themeMode: _appState.themeMode,
-          theme: _buildTheme(Brightness.light),
-          darkTheme: _buildTheme(Brightness.dark),
+          theme: buildAppTheme(Brightness.light),
+          darkTheme: buildAppTheme(Brightness.dark),
           builder: (context, child) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
             final navContent = AppTextScale(

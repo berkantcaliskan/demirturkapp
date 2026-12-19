@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -33,9 +34,29 @@ const companyEmail = CompanyLink(
 );
 const companyOffice = CompanyLink(
   'Aziziye Mahallesi, Doğu Karadeniz Caddesi, Ata Sahil Sitesi No. 1, Karasu / Sakarya',
-  'https://www.google.com/maps/search/?api=1&query=Aziziye+Mahallesi+Do%C4%9Fu+Karadeniz+Caddesi+Ata+Sahil+Sitesi+No+1+Karasu+Sakarya',
+  'https://www.google.com/maps/search/?api=1&query=$_officeQuery',
   Icons.location_on_outlined,
 );
+const _officeQuery =
+    'Aziziye%20Mahallesi%20Do%C4%9Fu%20Karadeniz%20Caddesi%20Ata%20Sahil%20Sitesi%20No%201%20Karasu%20Sakarya';
+
+/// Map apps offered for the office address. The web addresses open the app
+/// when it is installed and the browser otherwise.
+List<AppMenuOption<String>> _mapOptions() => [
+  if (defaultTargetPlatform != TargetPlatform.android)
+    const AppMenuOption(
+      'https://maps.apple.com/?q=$_officeQuery',
+      'Apple Haritalar',
+    ),
+  AppMenuOption(companyOffice.url, 'Google Haritalar'),
+  const AppMenuOption(
+    'https://yandex.com/maps/?text=$_officeQuery',
+    'Yandex Haritalar',
+  ),
+  // Android lists the other installed map apps itself.
+  if (defaultTargetPlatform == TargetPlatform.android)
+    const AppMenuOption('geo:0,0?q=$_officeQuery', 'Diğer harita uygulamaları'),
+];
 const companyPrivacy = CompanyLink(
   'Gizlilik Politikası',
   'https://www.demirturkinsaat.com/gizlilik-politikasi-20122026',
@@ -82,7 +103,14 @@ const _hepsiemlak = CompanyLink(
   BrandMark.hepsiemlak,
 );
 
+/// Opens [link]; the office address first asks which map app to use, in a menu
+/// next to the widget that owns [context].
 Future<void> openCompanyLink(BuildContext context, CompanyLink link) async {
+  if (identical(link, companyOffice)) {
+    final map = await showAppMenu<String>(context, options: _mapOptions());
+    if (map == null || !context.mounted) return;
+    link = CompanyLink(map.label, map.value, link.icon);
+  }
   try {
     final uri = Uri.parse(link.url);
     final opened = await launchUrl(
@@ -148,81 +176,51 @@ class CompanyLinksFooter extends StatelessWidget {
   );
 }
 
-/// Social accounts and e-mail, with the listing sites behind "show more".
-class CompanyLinksCard extends StatefulWidget {
+/// Social accounts, e-mail and the listing sites, four to a row.
+class CompanyLinksCard extends StatelessWidget {
   const CompanyLinksCard({super.key});
 
   @override
-  State<CompanyLinksCard> createState() => _CompanyLinksCardState();
-}
-
-class _CompanyLinksCardState extends State<CompanyLinksCard> {
-  bool _more = false;
-
-  Widget _row(List<(CompanyLink, String)> links) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      for (final (link, label) in links)
-        Expanded(
-          child: _LinkButton(link: link, label: label),
-        ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) => GlassCard(
-    padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
-    child: Column(
-      children: [
-        Text(
-          'Demirtürk bağlantıları',
-          style: TextStyle(
-            color: AppGlass.textPrimary(context),
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _row([
-          for (final link in _socialLinks) (link, link.label),
-          (companyEmail, 'E-posta'),
-        ]),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _more
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: _row([
-                    for (final link in [..._sahibindenLinks, _hepsiemlak])
-                      (link, link.label),
-                  ]),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-        const SizedBox(height: 4),
-        TextButton(
-          onPressed: () => setState(() => _more = !_more),
-          style: TextButton.styleFrom(
-            foregroundColor: AppGlass.textSecondary(context),
-            textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 12),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_more ? 'Daha az göster' : 'Daha fazlasını gör'),
-              AnimatedRotation(
-                turns: _more ? .5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: const Icon(Icons.keyboard_arrow_down, size: 20),
+  Widget build(BuildContext context) {
+    final links = [
+      for (final link in _socialLinks) (link, link.label),
+      (companyEmail, 'E-posta'),
+      for (final link in [..._sahibindenLinks, _hepsiemlak]) (link, link.label),
+    ];
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(10, 18, 10, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text(
+              'Demirtürk bağlantıları',
+              style: TextStyle(
+                color: AppGlass.textPrimary(context),
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
               ),
-            ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 10),
+          for (var row = 0; row < links.length; row += 4)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Empty cells keep the last row on the same columns.
+                for (var i = row; i < row + 4; i++)
+                  Expanded(
+                    child: i < links.length
+                        ? _LinkButton(link: links[i].$1, label: links[i].$2)
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LinkButton extends StatelessWidget {

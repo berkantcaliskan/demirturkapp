@@ -70,13 +70,15 @@ void main() {
         expect(find.text('Hesabımı sil'), findsNothing);
         expect(find.text('Şifreyi değiştir'), findsNothing);
 
-        // Four links are always visible, the three listing sites on request.
+        // Every company link is visible at once, under a left-aligned title.
         for (final label in ['Instagram', 'YouTube', 'TikTok', 'E-posta']) {
           expect(find.text(label), findsOneWidget);
         }
-        expect(find.text('Hepsiemlak'), findsNothing);
-        await tester.tap(find.text('Daha fazlasını gör'));
-        await tester.pumpAndSettle();
+        expect(find.text('Daha fazlasını gör'), findsNothing);
+        expect(
+          tester.getTopLeft(find.text('Demirtürk bağlantıları')).dx,
+          lessThan(50),
+        );
         final sites = [
           'Sahibinden 1',
           'Sahibinden 2',
