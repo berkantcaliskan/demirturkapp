@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../utils/turkish_phone_input_formatter.dart';
+import '../models/project_video.dart';
 import 'upload_policy.dart';
 
 /// Server backed operations for the customer/admin portal.
@@ -70,6 +70,103 @@ class PortalRepository {
 
   Future<void> linkCrmFinancePlans(String customerId, List<String> planIds) async {
     await _financeAction({'action': planIds.isEmpty ? 'unlink' : 'link', 'customerId': customerId, 'planIds': planIds});
+  }
+
+  /// Videos of [projectName], or of every project the signed-in account may
+  /// see. The server limits customers to the project on their own contract.
+  Future<List<ProjectVideo>> loadProjectVideos({String? projectName}) async {
+    try {
+      final rows = await _allRows((start, end) {
+        final query = _client
+            .from('project_videos')
+            .select('id, project_name, title, instagram_url');
+        return (projectName == null
+                ? query
+                : query.eq('project_key', projectKey(projectName)))
+            .order('created_at', ascending: false)
+            .order('id')
+            .range(start, end);
+      });
+      return rows.map(ProjectVideo.fromRow).toList();
+    } on PostgrestException catch (error) {
+      // Backend not migrated yet: behave as if there are no videos.
+      if (['42P01', 'PGRST205'].contains(error.code)) return [];
+      rethrow;
+    }
+  }
+
+  Future<void> addProjectVideo({
+    required String projectName,
+    required String title,
+    required String url,
+  }) async {
+    try {
+      await _client.from('project_videos').insert({
+        'project_name': projectName.trim(),
+        'title': title.trim(),
+        'instagram_url': url,
+      });
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        throw const FormatException('Bu video bu projeye zaten eklenmiş.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> deleteProjectVideo(String id) =>
+      _client.from('project_videos').delete().eq('id', id);
+
+  /// Whether a CRM contract transferred for the signed-in customer's own phone
+  /// is waiting to be linked. The server never returns CRM data here.
+  Future<CrmClaimStatus> loadCrmClaimStatus() async {
+    try {
+      final result = await _client.rpc('my_crm_claim_status');
+      return CrmClaimStatus.fromJson(result);
+    } on PostgrestException catch (error) {
+      // Backend not migrated yet: behave as if nothing is waiting.
+      if (['42883', 'PGRST202'].contains(error.code)) return CrmClaimStatus.none;
+      rethrow;
+    }
+  }
+
+  /// Returns 'linked', 'not_found', 'locked' or 'review'.
+  Future<String> claimCrmContract(String nationalId) async {
+    final result = await _client.rpc(
+      'claim_crm_contract',
+      params: {'p_national_id': nationalId.trim()},
+    );
+    final status = result?.toString() ?? '';
+    return crmClaimResults.contains(status) ? status : 'not_found';
+  }
+
+  Future<List<Map<String, dynamic>>> loadCrmTransfers() async {
+    final result = await _client.rpc('staff_list_crm_transfers');
+    return (result as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  Future<void> linkCrmTransfer({
+    required String recordId,
+    required String customerId,
+  }) async {
+    try {
+      await _client.rpc(
+        'staff_link_crm_transfer',
+        params: {'p_record_id': recordId, 'p_customer_id': customerId},
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == '42501') rethrow;
+      const prefix = 'crm_transfer_';
+      final reason = error.message.startsWith(prefix)
+          ? error.message.substring(prefix.length)
+          : null;
+      throw FormatException(
+        crmTransferReasonText(reason) ?? 'Aktarım bağlanamadı. Tekrar deneyin.',
+      );
+    }
   }
 
   Future<List<Map<String, dynamic>>> _allRows(
@@ -221,82 +318,6 @@ class PortalRepository {
       .eq('staff_role', 'sales_advisor')
       .order('full_name');
 
-  Future<List<Map<String, dynamic>>> loadPendingAccountLinks() async {
-    final rows = await _client
-        .from('customers')
-        .select(
-          'id, full_name, phone, contract_number, contract_status, auth_user_id, customer_contract_documents(customer_id)',
-        )
-        .order('created_at', ascending: false);
-    final contracts = <String, List<Map<String, dynamic>>>{};
-    final accounts = <String, List<Map<String, dynamic>>>{};
-    for (final row in rows) {
-      final key = normalizeTurkishPhoneNumber(row['phone']?.toString() ?? '');
-      if (key == null) continue;
-      if (row['auth_user_id'] == null && row['contract_number'] != null) {
-        contracts.putIfAbsent(key, () => []).add({
-          ...row,
-          '_pending_contract_record': false,
-        });
-      } else if (row['auth_user_id'] != null &&
-          row['contract_number'] == null) {
-        accounts.putIfAbsent(key, () => []).add(row);
-      }
-    }
-    final pendingContracts = await _client
-        .from('pending_contract_records')
-        .select('id, full_name, phone, contract_number, storage_path')
-        .order('created_at', ascending: false);
-    for (final contract in pendingContracts) {
-      final key = normalizeTurkishPhoneNumber(
-        contract['phone']?.toString() ?? '',
-      );
-      if (key == null) continue;
-      contracts.putIfAbsent(key, () => []).add({
-        ...contract,
-        '_pending_contract_record': true,
-      });
-    }
-
-    final matches = <Map<String, dynamic>>[];
-    for (final entry in accounts.entries) {
-      final matchingContracts = contracts[entry.key] ?? const [];
-      if (entry.value.length != 1 || matchingContracts.length != 1) continue;
-      matches.add({
-        'account': entry.value.single,
-        'contract': matchingContracts.single,
-        'phone': entry.key,
-      });
-    }
-    return matches;
-  }
-
-  Future<void> linkCustomerAccount({
-    required String contractCustomerId,
-    required String accountCustomerId,
-  }) async {
-    await _client.rpc(
-      'link_customer_account',
-      params: {
-        'p_contract_customer_id': contractCustomerId,
-        'p_account_customer_id': accountCustomerId,
-      },
-    );
-  }
-
-  Future<void> linkPendingContractAccount({
-    required String pendingContractId,
-    required String accountCustomerId,
-  }) async {
-    await _client.rpc(
-      'link_pending_contract_account',
-      params: {
-        'p_pending_contract_id': pendingContractId,
-        'p_account_customer_id': accountCustomerId,
-      },
-    );
-  }
-
   Future<List<Map<String, dynamic>>> loadCustomerFolders({
     String? ownerId,
   }) async {
@@ -326,7 +347,7 @@ class PortalRepository {
       _client
           .from('payment_submissions')
           .select(
-            'id, receipt_object_path, customers(full_name), promissory_notes(note_number)',
+            'id, receipt_object_path, customers(full_name), promissory_notes(note_number, crm_plan_id)',
           )
           .eq('status', 'submitted')
           .order('submitted_at');
@@ -466,117 +487,6 @@ class PortalRepository {
     }
   }
 
-  Future<Map<String, dynamic>> createContract({
-    required String name,
-    required String nationalOrTaxId,
-    required String phone,
-    required String assignedAdvisorId,
-    required DateTime contractDate,
-    required String projectName,
-    required String unitLabel,
-    String? contractFileName,
-    Uint8List? contractFileBytes,
-    String? contractContentType,
-  }) async {
-    final hasFile = contractFileBytes != null && contractFileBytes.isNotEmpty;
-    if (hasFile && (contractFileName == null || contractContentType == null)) {
-      throw const FormatException('Sözleşme dosyası bilgisi eksik.');
-    }
-    final uploaderId = currentUserId;
-    if (uploaderId == null) {
-      throw const AuthException(
-        'Sözleşme kaydetmek için personel oturumu gerekli.',
-      );
-    }
-    String? objectPath;
-    if (hasFile) {
-      UploadPolicy.validateSize(contractFileBytes.length, UploadPolicy.contractBytes);
-      final extension = contractFileName!.split('.').last.toLowerCase();
-      if (!const {'pdf', 'doc', 'docx'}.contains(extension)) {
-        throw const FormatException(
-          'Sözleşme yalnızca PDF veya Word olabilir.',
-        );
-      }
-      if (!const {
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      }.contains(contractContentType)) {
-        throw const FormatException('Bu sözleşme dosyası türü desteklenmiyor.');
-      }
-      final safeName = contractFileName.replaceAll(
-        RegExp(r'[^A-Za-z0-9._-]'),
-        '_',
-      );
-      objectPath =
-          '$uploaderId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
-      await _client.storage
-          .from('customer-contracts')
-          .uploadBinary(
-            objectPath,
-            contractFileBytes,
-            fileOptions: FileOptions(
-              contentType: contractContentType,
-              upsert: false,
-            ),
-          );
-    }
-    final contractDateText =
-        '${contractDate.year.toString().padLeft(4, '0')}-${contractDate.month.toString().padLeft(2, '0')}-${contractDate.day.toString().padLeft(2, '0')}';
-    try {
-      final contractNumber = await _client.rpc(
-        'create_portal_contract',
-        params: {
-          'p_full_name': name.trim(),
-          'p_national_or_tax_id': nationalOrTaxId.trim(),
-          'p_phone': _normalizeTurkishPhone(phone),
-          'p_assigned_advisor_id': assignedAdvisorId,
-          'p_contract_date': contractDateText,
-          'p_project_name': projectName.trim(),
-          'p_unit_label': unitLabel.trim(),
-          'p_contract_storage_path': objectPath,
-          'p_contract_file_name': contractFileName,
-          'p_contract_content_type': contractContentType,
-        },
-      );
-      return {'contract_number': contractNumber};
-    } catch (_) {
-      if (objectPath != null) {
-        try {
-          await _client.storage.from('customer-contracts').remove([objectPath]);
-        } catch (_) {}
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> attachPendingContractDocument({required String contractId,
-    required String fileName, required Uint8List bytes}) async {
-    UploadPolicy.validateSize(bytes.length, UploadPolicy.contractBytes);
-    final extension = fileName.split('.').last.toLowerCase();
-    final contentType = switch (extension) {
-      'pdf' => 'application/pdf',
-      'doc' => 'application/msword',
-      'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      _ => throw const FormatException('Sözleşme yalnızca PDF veya Word olabilir.'),
-    };
-    final userId = currentUserId;
-    if (userId == null) throw const AuthException('Oturum açmanız gerekiyor.');
-    final safeName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final path = '$userId/${DateTime.now().microsecondsSinceEpoch}_$safeName';
-    final storage = _client.storage.from('customer-contracts');
-    await storage.uploadBinary(path, bytes, fileOptions: FileOptions(contentType: contentType));
-    try {
-      await _client.rpc('attach_pending_contract_document', params: {
-        'p_contract_id': contractId, 'p_storage_path': path,
-        'p_file_name': fileName, 'p_content_type': contentType,
-      });
-    } catch (_) {
-      try { await storage.remove([path]); } catch (_) {}
-      rethrow;
-    }
-  }
-
   Future<Uri> getContractDocumentUrl(
     String customerId, {
     bool pending = false,
@@ -626,11 +536,11 @@ class PortalRepository {
     String? rejectionReason,
     String? paymentMethod,
   }) async {
-    if (approved) {
-      final note = await _client.from('promissory_notes').select().eq('id', noteId).single();
-      if (note['crm_plan_id'] != null) {
-        throw const FormatException('Tahsilatı e-Demirtürk’te kaydedip ödeme bilgilerini yenileyin.');
-      }
+    // CRM-linked notes: receipts and collections are decided in e-Demirtürk
+    // (the database rejects app decisions as well).
+    final note = await _client.from('promissory_notes').select('crm_plan_id').eq('id', noteId).single();
+    if (note['crm_plan_id'] != null) {
+      throw const FormatException('Bu dekont e-Demirtürk’te onaylanır.');
     }
     final submissions = await _client
         .from('payment_submissions')
@@ -942,3 +852,51 @@ String _normalizeTurkishPhone(String value) {
   if (digits.length == 10) return '+90$digits';
   return value.trim();
 }
+
+const crmClaimResults = {'linked', 'not_found', 'locked', 'review'};
+
+/// Coarse CRM transfer state for the signed-in customer.
+class CrmClaimStatus {
+  const CrmClaimStatus({
+    required this.claimable,
+    required this.locked,
+    required this.review,
+  });
+
+  static const none = CrmClaimStatus(
+    claimable: false,
+    locked: false,
+    review: false,
+  );
+
+  factory CrmClaimStatus.fromJson(Object? value) {
+    final map = value is Map ? value : const {};
+    return CrmClaimStatus(
+      claimable: map['claimable'] == true,
+      locked: map['locked'] == true,
+      review: map['review'] == true,
+    );
+  }
+
+  final bool claimable;
+  final bool locked;
+  final bool review;
+  bool get visible => claimable || locked || review;
+}
+
+/// Turkish text for a CRM transfer that could not be linked automatically.
+String? crmTransferReasonText(String? reason) => switch (reason) {
+  'contract_number_conflict' =>
+    'Bu sözleşme numarası Mobil’de başka bir kayıtta kullanılıyor.',
+  'plan_owned' => 'Bu ödeme planı başka bir müşteriye bağlı.',
+  'too_many_plans' => 'Bir müşteriye en fazla 10 ödeme planı bağlanabilir.',
+  'customer_has_contract' => 'Müşterinin Mobil’de başka bir sözleşmesi var.',
+  'account_phone_mismatch' =>
+    'Hesabın telefon numarası doğrulanmamış veya kayıtla uyuşmuyor.',
+  'identity_missing' =>
+    'e-Demirtürk kaydında T.C. kimlik / vergi numarası yok.',
+  'staff_account' => 'Personel hesabı müşteri olarak bağlanamaz.',
+  'customer_missing' => 'Uygulama hesabı bulunamadı.',
+  'transfer_changed' => 'Aktarım değişti. Listeyi yenileyin.',
+  _ => null,
+};

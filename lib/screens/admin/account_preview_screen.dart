@@ -367,18 +367,6 @@ class _StaffAccountPreviewState extends State<_StaffAccountPreview> {
                     icon: const Icon(Icons.receipt_long_outlined),
                     label: const Text('Dekontlar'),
                   ),
-                  TextButton.icon(
-                    onPressed: () async {
-                      await showContractAccountReview(
-                        context,
-                        repository: widget.repository,
-                        delegatedAccountId: _accountId,
-                      );
-                      await _refresh();
-                    },
-                    icon: const Icon(Icons.description_outlined),
-                    label: const Text('Sözleşme eşleşmeleri'),
-                  ),
                 ],
               ],
             ),

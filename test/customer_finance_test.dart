@@ -159,6 +159,13 @@ void main() {
             ),
           ),
         );
+        // CRM receipts are decided in e-Demirtürk: no in-app approve/reject.
+        expect(
+          find.text('Bu dekont e-Demirtürk’te onaylanır.'),
+          crm ? findsOneWidget : findsNothing,
+        );
+        expect(find.text('Reddet'), crm ? findsNothing : findsOneWidget);
+        expect(find.text('Ödemeyi Onayla'), crm ? findsNothing : findsOneWidget);
         final action = find
             .text(crm ? 'CRM’den yenile' : 'Ödemeyi Onayla')
             .first;

@@ -58,7 +58,7 @@ Future<void> mount(WidgetTester tester, Widget child,
     {Brightness brightness = Brightness.light, double scale = 1}) async {
   await tester.binding.setSurfaceSize(const Size(360, 780));
   await tester.pumpWidget(MaterialApp(
-    theme: ThemeData(brightness: brightness, useMaterial3: true, fontFamily: 'Plus Jakarta Sans'),
+    theme: ThemeData(brightness: brightness, useMaterial3: true, fontFamily: 'Inter'),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
       child: child!,
@@ -71,9 +71,8 @@ Future<void> mount(WidgetTester tester, Widget child,
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final fonts = FontLoader('Plus Jakarta Sans')
-      ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf'));
+    final fonts = FontLoader('Inter')
+      ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
     await fonts.load();
   });
   test('phone identifiers accept common Turkish number formats', () {

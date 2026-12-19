@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../services/app_state.dart';
 import '../../services/portal_repository.dart';
 import '../../widgets/contract_document_button.dart';
+import '../../widgets/project_videos_section.dart';
 import '../../widgets/website_blurred_background.dart';
 
 class CustomerProjectScreen extends StatelessWidget {
@@ -40,7 +41,7 @@ class CustomerProjectScreen extends StatelessWidget {
             borderRadius: 22,
             padding: const EdgeInsets.all(18),
             child: const Text(
-              'Proje ve konut bilgileriniz sözleşmeniz onaylandığında burada görüntülenecek.',
+              'Proje ve konut bilgileriniz hesabınıza geldiğinde burada görüntülenecek.',
               style: TextStyle(
                 color: Color(0xFFA9A39A),
                 fontSize: 13,
@@ -218,6 +219,12 @@ class CustomerProjectScreen extends StatelessWidget {
             ],
           ),
         ),
+        if (repository != null &&
+            customer.projectName?.trim().isNotEmpty == true)
+          ProjectVideosSection(
+            repository: repository!,
+            projectName: customer.projectName!,
+          ),
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 11),
