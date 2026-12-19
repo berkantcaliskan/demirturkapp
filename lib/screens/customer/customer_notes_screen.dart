@@ -64,7 +64,7 @@ class CustomerNotesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Sözleşmeniz onay bekliyor',
+                  'Henüz senediniz görünmüyor',
                   style: TextStyle(
                     color: AppGlass.textPrimary(context),
                     fontWeight: FontWeight.w700,
@@ -72,7 +72,7 @@ class CustomerNotesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Senet ve ödeme bilgileriniz sözleşmeniz onaylandığında burada yer alacak.',
+                  'Senet ve ödeme bilgileriniz hesabınıza geldiğinde burada yer alacak.',
                   style: TextStyle(
                     color: AppGlass.textSecondary(context),
                     fontSize: 12.5,

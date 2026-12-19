@@ -57,7 +57,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// T.C. kimlik / vergi no typed on the sign-up form. Used once to bring the
+  /// customer's e-Demirtürk record into the new account, then forgotten.
+  String? registrationNationalId;
+
+  String? takeRegistrationNationalId() {
+    final value = registrationNationalId;
+    registrationNationalId = null;
+    return value;
+  }
+
   void clearSessionData() {
+    registrationNationalId = null;
     _finances.clear();
     _financeErrors.clear();
     _selectedCustomerId = '';

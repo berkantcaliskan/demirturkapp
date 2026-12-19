@@ -26,6 +26,7 @@ import 'screens/admin/admin_support_inbox_screen.dart';
 import 'screens/admin/account_preview_screen.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
+import 'widgets/crm_contract_claim_card.dart';
 import 'widgets/app_text_size.dart';
 
 Future<void> main() async {
@@ -580,10 +581,13 @@ class _MainShellState extends State<MainShell> {
     try {
       final row = await repository.loadMyCustomer();
       if (!mounted || row == null) return;
+      final wasPending = _customerContractPending;
       setState(
         () => _customerContractPending = row['contract_status'] == 'pending',
       );
       widget.appState.replaceBackendCustomers([row]);
+      // Linked while the app was open: bring the notes and payments too.
+      if (wasPending && !_customerContractPending) await _loadPortalData();
     } catch (error) {
       debugPrint(
         userFacingError(
@@ -640,6 +644,26 @@ class _MainShellState extends State<MainShell> {
           }
           return;
         }
+        // First load after sign-up: the e-Demirtürk record of this phone and
+        // T.C. number is already waiting on the server. On any other outcome
+        // the home screen offers the same step again.
+        final nationalId = widget.appState.takeRegistrationNationalId();
+        Map<String, dynamic>? linked;
+        if (nationalId != null && customer['contract_status'] == 'pending') {
+          try {
+            if (await repository.claimCrmContract(nationalId) == 'linked') {
+              linked = await repository.loadMyCustomer();
+            }
+          } catch (error) {
+            debugPrint(
+              userFacingError(
+                error,
+                fallback: 'CRM record could not be linked at sign-up.',
+              ),
+            );
+          }
+        }
+        customer = linked ?? customer;
         _customerContractPending = customer['contract_status'] == 'pending';
         if (!_customerContractPending) {
           try {
@@ -1467,6 +1491,18 @@ class _MainShellState extends State<MainShell> {
         ? Column(
             children: [
               _buildPendingContractBanner(),
+              if (_customerTabIndex == 0 && _portalRepository != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: CrmContractClaimCard(
+                      repository: _portalRepository!,
+                      onLinked: _loadPortalData,
+                    ),
+                  ),
+                ),
               Expanded(child: page),
             ],
           )
@@ -1523,7 +1559,7 @@ class _MainShellState extends State<MainShell> {
         SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Sözleşmeniz henüz atanmadı. Atandığında bilgilerini ve ödemelerinizi görebilirsiniz.',
+            'Hesabınıza henüz sözleşme gelmedi. Geldiğinde bilgileriniz ve ödemeleriniz burada görünür.',
             style: TextStyle(
               color: AppGlass.isDark(context)
                   ? const Color(0xFFFFE2B5)

@@ -56,7 +56,13 @@ void main() {
       await tester.enterText(fields.at(0), 'Mehmet Yılmaz');
       await tester.enterText(fields.at(1), 'mehmet@example.invalid');
       await tester.enterText(fields.at(2), '5555555555');
-      await tester.enterText(fields.at(3), '826451');
+      // Optional T.C. / tax number: digits only, at most 11.
+      await tester.enterText(fields.at(3), '12ab345678901234');
+      expect(
+        tester.widget<TextFormField>(fields.at(3)).controller!.text,
+        '12345678901',
+      );
+      await tester.enterText(fields.at(4), '826451');
       await tester.pumpAndSettle();
       final box = find.byKey(const ValueKey('privacy-acceptance'));
       await tester.ensureVisible(box);
