@@ -29,7 +29,7 @@ const companyOffice = CompanyLink(
 );
 const companyPrivacy = CompanyLink(
   'Gizlilik Politikası',
-  'https://berkantcaliskan.github.io/demirturkapp/privacy.html',
+  'https://www.demirturkinsaat.com/gizlilik-politikasi-20122026',
   Icons.privacy_tip_outlined,
 );
 const _socialLinks = [

@@ -78,6 +78,15 @@ ThemeData withQuietTouch(ThemeData base) {
     ),
     textButtonTheme: TextButtonThemeData(style: button),
     iconButtonTheme: IconButtonThemeData(style: button),
+    // The dark palette's own label colour is unreadable on its primary.
+    filledButtonTheme: base.brightness == Brightness.dark
+        ? FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF3A3531),
+              foregroundColor: const Color(0xFFF5F3F0),
+            ),
+          )
+        : null,
     checkboxTheme: base.checkboxTheme.copyWith(
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
