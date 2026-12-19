@@ -13,10 +13,10 @@ Future<Uint8List> buildAccountPdf(
   Map<String, dynamic> account,
 ) async {
   final font = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/PlusJakartaSans-Regular.ttf'),
+    await rootBundle.load('assets/fonts/Inter-Regular.ttf'),
   );
   final bold = pw.Font.ttf(
-    await rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf'),
+    await rootBundle.load('assets/fonts/Inter-Bold.ttf'),
   );
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: font, bold: bold),
