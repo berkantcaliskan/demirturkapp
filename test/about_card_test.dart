@@ -36,8 +36,8 @@ void main() {
 
   test('Only the two management accounts see the history', () {
     expect(canSeeReleaseHistory('Y202600/BER'), isTrue);
-    expect(canSeeReleaseHistory('Y202601/MUR'), isTrue);
-    for (final id in [null, '', 'Y202602/XXX', 'SD202602/HAZ', 'M202600/OZL']) {
+    expect(canSeeReleaseHistory('Y202600/MUR'), isTrue);
+    for (final id in [null, '', 'Y202601/MUR', 'Y202602/XXX', 'SD202602/HAZ', 'M202600/OZL']) {
       expect(canSeeReleaseHistory(id), isFalse);
     }
   });
