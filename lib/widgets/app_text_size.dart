@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'app_select.dart';
+
 enum AppTextSize {
   small('Küçük', 1.0),
-  medium('Orta', 1.2),
-  large('Büyük', 1.4);
+  medium('Orta', 1.1),
+  large('Büyük', 1.25);
 
   const AppTextSize(this.label, this.factor);
   final String label;
@@ -47,34 +49,18 @@ class TextSizeSetting extends StatelessWidget {
   final AppTextSize value;
   final ValueChanged<AppTextSize>? onChanged;
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.text_fields),
-    title: const Text('Yazı boyutu'),
-    subtitle: Text(
-      value == AppTextSize.medium ? 'Orta · Varsayılan' : value.label,
-    ),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: onChanged == null
-        ? null
-        : () async {
-            final selected = await showDialog<AppTextSize>(
-              context: context,
-              builder: (ctx) => SimpleDialog(
-                title: const Text('Yazı boyutu'),
-                children: [
-                  for (final size in AppTextSize.values)
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.pop(ctx, size),
-                      child: Text(
-                        size == AppTextSize.medium
-                            ? 'Orta · Varsayılan'
-                            : size.label,
-                      ),
-                    ),
-                ],
-              ),
-            );
-            if (selected != null) onChanged!(selected);
-          },
+  Widget build(BuildContext context) => SelectTile<AppTextSize>(
+    icon: Icons.text_fields,
+    title: 'Yazı boyutu',
+    value: value,
+    options: [
+      for (final size in AppTextSize.values)
+        AppMenuOption(
+          size,
+          size.label,
+          menuLabel: size == AppTextSize.medium ? 'Orta · Varsayılan' : null,
+        ),
+    ],
+    onChanged: onChanged,
   );
 }

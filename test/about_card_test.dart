@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:senet_takip/models/app_release.dart';
 import 'package:senet_takip/widgets/about_card.dart';
+import 'package:senet_takip/widgets/app_text_size.dart';
+import 'package:senet_takip/widgets/website_blurred_background.dart';
 
 void main() {
   setUpAll(() async {
@@ -42,12 +44,32 @@ void main() {
     }
   });
 
+  testWidgets('Every note fits one line on a 360 px phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Inter'),
+        builder: (context, child) =>
+            AppTextScale(size: AppTextSize.medium, child: child!),
+        home: const AboutPage(showHistory: true),
+      ),
+    );
+    await tester.tap(find.text('Geçmiş sürümler'));
+    await tester.pumpAndSettle();
+    expect([
+      for (final release in appReleases)
+        for (final note in release.notes)
+          if (tester.getSize(find.text('• $note')).height > 25) note,
+    ], isEmpty);
+  });
+
   for (final brightness in Brightness.values) {
     for (final scale in [1.0, 1.5]) {
       testWidgets('About card at ${brightness.name} scale $scale', (
         tester,
       ) async {
-        await tester.binding.setSurfaceSize(const Size(360, 900));
+        await tester.binding.setSurfaceSize(const Size(360, 1800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final key = GlobalKey();
         Widget app(bool history) => MaterialApp(
@@ -61,18 +83,19 @@ void main() {
           ),
           home: RepaintBoundary(
             key: key,
-            child: Scaffold(
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: AboutCard(showHistory: history),
-              ),
-            ),
+            child: AboutPage(showHistory: history),
           ),
         );
         Future<void> capture(String name) async {
           if (Platform.environment['CAPTURE_ABOUT'] != '1' || scale != 1) {
             return;
           }
+          await tester.runAsync(() async {
+            for (final e in find.byType(Image).evaluate()) {
+              await precacheImage((e.widget as Image).image, e);
+            }
+          });
+          await tester.pumpAndSettle();
           await tester.runAsync(() async {
             final image =
                 await (key.currentContext!.findRenderObject()!
@@ -90,11 +113,21 @@ void main() {
 
         await tester.pumpWidget(app(false));
         expect(
-          find.text('Demirtürk Mobil · Sürüm ${appReleases.first.version}'),
+          find.text('Sürüm ${appReleases.first.version}'),
           findsOneWidget,
         );
         expect(find.text('• ${appReleases.first.notes.first}'), findsOneWidget);
         expect(find.text('Geçmiş sürümler'), findsNothing);
+        // The copyright line sits below the notes, outside their card.
+        final copyright = find.text('© 2026 Tüm hakları saklıdır.');
+        expect(
+          find.ancestor(of: copyright, matching: find.byType(GlassCard)),
+          findsNothing,
+        );
+        expect(
+          tester.getTopLeft(copyright).dy,
+          greaterThan(tester.getBottomLeft(find.byType(GlassCard)).dy),
+        );
         await capture('hakkinda-musteri');
 
         await tester.pumpWidget(app(true));

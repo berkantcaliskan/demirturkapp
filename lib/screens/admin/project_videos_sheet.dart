@@ -5,6 +5,7 @@ import '../../models/project_video.dart';
 import '../../services/portal_repository.dart';
 import '../../services/user_facing_error.dart';
 import '../../widgets/instagram_preview.dart';
+import '../../widgets/app_select.dart';
 import '../../widgets/website_blurred_background.dart';
 
 Future<void> showProjectVideosSheet(
@@ -182,18 +183,14 @@ class _ProjectVideosSheetState extends State<ProjectVideosSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: _project,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Proje'),
-            items: [
+          SelectField<String>(
+            placeholder: 'Proje seçin',
+            value: _project,
+            options: [
               for (final entry in _projects.entries)
-                DropdownMenuItem(
-                  value: entry.key,
-                  child: Text(
-                    '${entry.value.name} · ${entry.value.customers} müşteri',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                AppMenuOption(
+                  entry.key,
+                  '${entry.value.name} · ${entry.value.customers} müşteri',
                 ),
             ],
             onChanged: _busy

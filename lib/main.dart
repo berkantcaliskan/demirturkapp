@@ -26,6 +26,9 @@ import 'screens/customer/iban_and_statement_sheets.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/admin_support_inbox_screen.dart';
 import 'screens/admin/account_preview_screen.dart';
+import 'widgets/app_select.dart';
+import 'widgets/pill_shape.dart';
+import 'widgets/settings_page.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
 import 'widgets/crm_contract_claim_card.dart';
@@ -54,10 +57,50 @@ class SenetTakipApp extends StatefulWidget {
   State<SenetTakipApp> createState() => _SenetTakipAppState();
 }
 
+const _fontFamily = 'Inter';
+
+/// Theme shared by the app and the local preview.
+ThemeData buildAppTheme(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  final seed = isDark ? const Color(0xFF211F1D) : const Color(0xFF1E293B);
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    fontFamily: _fontFamily,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
+    colorScheme: ColorScheme.fromSeed(
+      brightness: brightness,
+      seedColor: seed,
+      primary: seed,
+      surface: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
+    ),
+  );
+
+  const cupertinoFontStyle = TextStyle(fontFamily: _fontFamily);
+
+  return withQuietTouch(base).copyWith(
+    textTheme: base.textTheme.apply(fontFamily: _fontFamily),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: _fontFamily),
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      primaryColor: Color(0xFF1E293B),
+      textTheme: CupertinoTextThemeData(
+        textStyle: cupertinoFontStyle,
+        actionTextStyle: cupertinoFontStyle,
+        tabLabelTextStyle: cupertinoFontStyle,
+        navTitleTextStyle: cupertinoFontStyle,
+        navLargeTitleTextStyle: cupertinoFontStyle,
+        navActionTextStyle: cupertinoFontStyle,
+        pickerTextStyle: cupertinoFontStyle,
+        dateTimePickerTextStyle: cupertinoFontStyle,
+      ),
+    ),
+  );
+}
+
 class _SenetTakipAppState extends State<SenetTakipApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   final AppState _appState = AppState();
-  static const String _fontFamily = 'Inter';
   bool _isAuthenticated = false;
   bool _startupComplete = false;
   StreamSubscription<AuthState>? _authSubscription;
@@ -164,44 +207,6 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
     }
   }
 
-  ThemeData _buildTheme(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final seed = isDark ? const Color(0xFF211F1D) : const Color(0xFF1E293B);
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      fontFamily: _fontFamily,
-      scaffoldBackgroundColor: Colors.transparent,
-      canvasColor: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
-      colorScheme: ColorScheme.fromSeed(
-        brightness: brightness,
-        seedColor: seed,
-        primary: seed,
-        surface: isDark ? const Color(0xFF141312) : const Color(0xFFF8F9FB),
-      ),
-    );
-
-    const cupertinoFontStyle = TextStyle(fontFamily: _fontFamily);
-
-    return base.copyWith(
-      textTheme: base.textTheme.apply(fontFamily: _fontFamily),
-      primaryTextTheme: base.primaryTextTheme.apply(fontFamily: _fontFamily),
-      cupertinoOverrideTheme: const CupertinoThemeData(
-        primaryColor: Color(0xFF1E293B),
-        textTheme: CupertinoTextThemeData(
-          textStyle: cupertinoFontStyle,
-          actionTextStyle: cupertinoFontStyle,
-          tabLabelTextStyle: cupertinoFontStyle,
-          navTitleTextStyle: cupertinoFontStyle,
-          navLargeTitleTextStyle: cupertinoFontStyle,
-          navActionTextStyle: cupertinoFontStyle,
-          pickerTextStyle: cupertinoFontStyle,
-          dateTimePickerTextStyle: cupertinoFontStyle,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -215,8 +220,8 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
             scrollbars: false,
           ),
           themeMode: _appState.themeMode,
-          theme: _buildTheme(Brightness.light),
-          darkTheme: _buildTheme(Brightness.dark),
+          theme: buildAppTheme(Brightness.light),
+          darkTheme: buildAppTheme(Brightness.dark),
           builder: (context, child) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
             final navContent = AppTextScale(
@@ -390,12 +395,16 @@ class MainShell extends StatefulWidget {
   final bool connectBackend;
   final int initialCustomerTabIndex;
 
+  /// Sample data source for the local preview; used only without a backend.
+  final PortalRepository? previewRepository;
+
   const MainShell({
     super.key,
     required this.appState,
     required this.onLogout,
     this.connectBackend = true,
     this.initialCustomerTabIndex = 0,
+    this.previewRepository,
   }) : assert(initialCustomerTabIndex >= 0 && initialCustomerTabIndex <= 4);
 
   @override
@@ -484,6 +493,7 @@ class _MainShellState extends State<MainShell> {
       // The staff registration preview does not create a backend session.
       // Mark it ready so the shell can show the staff workspace instead of
       // leaving the user on an endless spinner.
+      _portalRepository = widget.previewRepository;
       _backendDataReady = true;
     }
   }
@@ -1781,79 +1791,52 @@ class _StaffProfilePage extends StatelessWidget {
                     const SizedBox(height: 14),
                     ListenableBuilder(
                       listenable: appState,
-                      builder: (context, _) => ListTile(
-                        leading: const Icon(Icons.brightness_6_outlined),
-                        title: const Text('Görünüm'),
-                        subtitle: Text(_themeLabel(appState.themeMode)),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          final mode = await showDialog<ThemeMode>(
-                            context: context,
-                            builder: (context) => SimpleDialog(
-                              title: const Text('Görünüm'),
-                              children: [
-                                for (final mode in ThemeMode.values)
-                                  SimpleDialogOption(
-                                    onPressed: () =>
-                                        Navigator.pop(context, mode),
-                                    child: Text(_themeLabel(mode)),
+                      builder: (context, _) => SettingsGroup(
+                        children: [
+                          ThemeModeSetting(
+                            value: appState.themeMode,
+                            onChanged: onThemeChanged,
+                          ),
+                          TextSizeSetting(
+                            value: appState.textSize,
+                            onChanged: onTextSizeChanged,
+                          ),
+                          SettingsRow(
+                            icon: Icons.notifications_outlined,
+                            title: 'Bildirimler',
+                            onTap: onEnableNotifications,
+                          ),
+                          if ((role == UserRole.management ||
+                                  role == UserRole.admin) &&
+                              staffId?.startsWith('Y') == true &&
+                              repository != null)
+                            SettingsRow(
+                              icon: Icons.people_outline,
+                              title: 'Diğer hesaplar',
+                              opensPage: true,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PortalAccountsScreen(
+                                    repository: repository!,
                                   ),
-                              ],
+                                ),
+                              ),
                             ),
-                          );
-                          if (mode != null) await onThemeChanged(mode);
-                        },
+                        ],
                       ),
                     ),
-                    ListenableBuilder(
-                      listenable: appState,
-                      builder: (context, _) => TextSizeSetting(
-                        value: appState.textSize,
-                        onChanged: onTextSizeChanged,
-                      ),
-                    ),
-                    if ((role == UserRole.management ||
-                            role == UserRole.admin) &&
-                        staffId?.startsWith('Y') == true &&
-                        repository != null)
-                      ListTile(
-                        leading: const Icon(Icons.people_outline),
-                        title: const Text('Diğer hesaplar'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                PortalAccountsScreen(repository: repository!),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     const CompanyLinksCard(),
-                    ListTile(
-                      leading: const Icon(Icons.notifications_outlined),
-                      title: const Text('Bildirimler'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: onEnableNotifications,
+                    const SizedBox(height: 14),
+                    const CompanyPhoneCard(),
+                    const SizedBox(height: 14),
+                    SettingsGroup(
+                      children: [
+                        AboutTile(showHistory: canSeeReleaseHistory(staffId)),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    AboutCard(showHistory: canSeeReleaseHistory(staffId)),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: 220,
-                      child: CupertinoButton(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        borderRadius: BorderRadius.circular(24),
-                        color: const Color(0xFFE11D48).withValues(alpha: .12),
-                        onPressed: () => unawaited(onLogout()),
-                        child: const Text(
-                          'Çıkış yap',
-                          style: TextStyle(
-                            color: Color(0xFFE11D48),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 24),
+                    LogoutButton(onPressed: () => unawaited(onLogout())),
                   ],
                 ),
               ),
@@ -1863,12 +1846,6 @@ class _StaffProfilePage extends StatelessWidget {
       ),
     );
   }
-
-  String _themeLabel(ThemeMode mode) => switch (mode) {
-    ThemeMode.system => 'Sistem',
-    ThemeMode.light => 'Aydınlık',
-    ThemeMode.dark => 'Koyu',
-  };
 }
 
 class _BackendLoadError extends StatelessWidget {

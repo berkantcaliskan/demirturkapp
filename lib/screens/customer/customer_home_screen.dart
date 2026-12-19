@@ -682,7 +682,6 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
                                     : Colors.white,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: -0.2,
                               ),
                             ),
                           ),

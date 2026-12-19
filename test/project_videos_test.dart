@@ -204,7 +204,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Önce projeyi seçin.'), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.text('Proje seçin'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Yenişehir 3 · 2 müşteri').last);
     await tester.pumpAndSettle();

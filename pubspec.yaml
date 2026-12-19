@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.24+24
+version: 1.0.25+25
 
 environment:
   sdk: ^3.13.7
@@ -44,6 +44,7 @@ dependencies:
   file_picker: ^13.3.2
   url_launcher: ^6.3.3
   http: ^1.6.0
+  path_parsing: ^1.1.0
   flutter_secure_storage: 11.2.0
   webview_flutter: ^4.14.1
   webview_flutter_wkwebview: ^3.27.2
@@ -73,8 +74,8 @@ flutter:
   assets:
     - assets/images/
     # Only for the account PDF, which cannot use a variable font.
-    - assets/fonts/PlusJakartaSans-Regular.ttf
-    - assets/fonts/PlusJakartaSans-Bold.ttf
+    - assets/fonts/Inter-Regular.ttf
+    - assets/fonts/Inter-Bold.ttf
 
   fonts:
     # Variable font: one file holds every weight.
