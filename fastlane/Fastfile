@@ -64,22 +64,33 @@ platform :ios do
       in_house: false
     )
     ipa = Dir[File.expand_path('../build/ios/ipa/*.ipa', __dir__)].fetch(0)
-    if production?
+    submit = production?
+    if submit
+      notes = File.read(File.expand_path('release_notes.txt', __dir__), encoding: 'UTF-8').strip
+      UI.user_error!('fastlane/release_notes.txt is empty') if notes.empty?
+    end
+    # Uploads the build and waits until Apple has processed it.
+    upload_to_testflight(api_key: api_key, ipa: ipa, distribute_external: false)
+    if submit
+      bundle_id = 'com.sirket.senettakip.senetTakip'
+      live = Spaceship::ConnectAPI::App.find(bundle_id)&.get_live_app_store_version
+      UI.user_error!('No live App Store version found') unless live
+      # An update needs "What's New" in every language of the store page; nothing else is changed.
+      release_notes = live.get_app_store_version_localizations.to_h { |item| [item.locale, notes] }
+      # With build_number, deliver selects the processed build and never uploads a binary itself.
       upload_to_app_store(
         api_key: api_key,
-        app_identifier: 'com.sirket.senettakip.senetTakip',
-        ipa: ipa,
+        app_identifier: bundle_id,
         app_version: required('BUILD_VERSION'),
         build_number: required('BUILD_NUMBER'),
+        release_notes: release_notes,
         submit_for_review: true,
         automatic_release: true,
-        skip_metadata: true,
+        skip_binary_upload: true,
         skip_screenshots: true,
         precheck_include_in_app_purchases: false,
         force: true
       )
-    else
-      upload_to_testflight(api_key: api_key, ipa: ipa, distribute_external: false)
     end
   end
 end
