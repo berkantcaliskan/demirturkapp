@@ -47,4 +47,4 @@ const appReleases = [
 
 /// Berkant and Murat. Staff IDs are assigned by the server; names can change.
 bool canSeeReleaseHistory(String? staffId) =>
-    const {'Y202600/BER', 'Y202601/MUR'}.contains(staffId?.trim());
+    const {'Y202600/BER', 'Y202600/MUR'}.contains(staffId?.trim());
