@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import 'pill_shape.dart';
 import 'website_blurred_background.dart';
 
 /// Red that stays readable on the light and dark surfaces.
@@ -109,31 +108,33 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
+/// Red card around an action that ends the session or the account.
+class DangerCard extends StatelessWidget {
+  const DangerCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    tone: GlassCardTone.urgentRed,
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: SettingsRow(icon: icon, title: title, danger: true, onTap: onTap),
+  );
+}
+
 class LogoutButton extends StatelessWidget {
   const LogoutButton({super.key, required this.onPressed});
 
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final red = dangerColor(context);
-    return Center(
-      child: TextButton.icon(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          foregroundColor: red,
-          backgroundColor: red.withValues(alpha: .10),
-          shape: const Pill75Border(),
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          textStyle: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        icon: const Icon(Icons.logout, size: 19),
-        label: const Text('Çıkış yap'),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      DangerCard(icon: Icons.logout, title: 'Çıkış yap', onTap: onPressed);
 }

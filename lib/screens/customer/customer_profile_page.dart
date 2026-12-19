@@ -321,15 +321,10 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
           ],
         ),
         const SizedBox(height: 24),
-        SettingsGroup(
-          children: [
-            SettingsRow(
-              icon: Icons.delete_outline,
-              title: 'Hesabımı sil',
-              danger: true,
-              onTap: _busy ? null : _delete,
-            ),
-          ],
+        DangerCard(
+          icon: Icons.delete_outline,
+          title: 'Hesabımı sil',
+          onTap: _busy ? null : _delete,
         ),
       ],
     ],

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:senet_takip/screens/customer/customer_account_settings.dart';
 import 'package:senet_takip/widgets/app_text_size.dart';
 import 'package:senet_takip/widgets/pill_shape.dart';
+import 'package:senet_takip/widgets/website_blurred_background.dart';
 
 import 'fixtures/mehmet_customer.dart';
 
@@ -85,16 +86,17 @@ void main() {
         expect(sites, everyElement(closeTo(sites.first, 2)));
         expect(tester.takeException(), isNull);
 
-        final logout = tester.widget<TextButton>(
-          find.ancestor(
-            of: find.text('Çıkış yap'),
-            matching: find.bySubtype<TextButton>(),
-          ),
+        // Logout sits in its own red card and stays readable on it.
+        final label = find.text('Çıkış yap');
+        final card = tester.widget<GlassCard>(
+          find.ancestor(of: label, matching: find.byType(GlassCard)),
         );
-        final red = logout.style!.foregroundColor!.resolve({})!;
+        expect(card.tone, GlassCardTone.urgentRed);
+        final red = tester.widget<Text>(label).style!.color!;
+        // Middle colour of the card; the label starts at its left side.
         final surface = brightness == Brightness.dark
-            ? const Color(0xFF141312)
-            : const Color(0xFFF8F9FB);
+            ? const Color(0xFF3B1E22)
+            : const Color(0xFFFFE0E5);
         expect(red.r, greaterThan(red.g));
         expect(_contrast(red, surface), greaterThan(4.5));
         await tester.tap(find.text('Çıkış yap'));
