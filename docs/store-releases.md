@@ -23,6 +23,9 @@ administrators; force pushes and branch deletion are disabled. Work on
    The final delivery job checks only the requested platforms. Missing Play
    credentials do not block an iOS-only delivery.
 
+Before an iOS production delivery, update `fastlane/release_notes.txt` (What's New).
+The build is uploaded to TestFlight first and the same build is then submitted.
+
 For a trial upload, manually run **Release to stores** on `stable`, choosing
 `testing` and the desired `platform`. That uses Play's internal track and internal
 TestFlight, without submitting an App Store release. Repository variables
