@@ -26,6 +26,8 @@ import 'screens/customer/iban_and_statement_sheets.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/admin_support_inbox_screen.dart';
 import 'screens/admin/account_preview_screen.dart';
+import 'widgets/app_select.dart';
+import 'widgets/pill_shape.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
 import 'widgets/crm_contract_claim_card.dart';
@@ -183,7 +185,7 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
 
     const cupertinoFontStyle = TextStyle(fontFamily: _fontFamily);
 
-    return base.copyWith(
+    return withQuietTouch(base).copyWith(
       textTheme: base.textTheme.apply(fontFamily: _fontFamily),
       primaryTextTheme: base.primaryTextTheme.apply(fontFamily: _fontFamily),
       cupertinoOverrideTheme: const CupertinoThemeData(
@@ -1781,28 +1783,9 @@ class _StaffProfilePage extends StatelessWidget {
                     const SizedBox(height: 14),
                     ListenableBuilder(
                       listenable: appState,
-                      builder: (context, _) => ListTile(
-                        leading: const Icon(Icons.brightness_6_outlined),
-                        title: const Text('Görünüm'),
-                        subtitle: Text(_themeLabel(appState.themeMode)),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          final mode = await showDialog<ThemeMode>(
-                            context: context,
-                            builder: (context) => SimpleDialog(
-                              title: const Text('Görünüm'),
-                              children: [
-                                for (final mode in ThemeMode.values)
-                                  SimpleDialogOption(
-                                    onPressed: () =>
-                                        Navigator.pop(context, mode),
-                                    child: Text(_themeLabel(mode)),
-                                  ),
-                              ],
-                            ),
-                          );
-                          if (mode != null) await onThemeChanged(mode);
-                        },
+                      builder: (context, _) => ThemeModeSetting(
+                        value: appState.themeMode,
+                        onChanged: onThemeChanged,
                       ),
                     ),
                     ListenableBuilder(
@@ -1829,6 +1812,8 @@ class _StaffProfilePage extends StatelessWidget {
                       ),
                     const SizedBox(height: 16),
                     const CompanyLinksCard(),
+                    const SizedBox(height: 12),
+                    const CompanyPhoneCard(),
                     ListTile(
                       leading: const Icon(Icons.notifications_outlined),
                       title: const Text('Bildirimler'),
@@ -1863,12 +1848,6 @@ class _StaffProfilePage extends StatelessWidget {
       ),
     );
   }
-
-  String _themeLabel(ThemeMode mode) => switch (mode) {
-    ThemeMode.system => 'Sistem',
-    ThemeMode.light => 'Aydınlık',
-    ThemeMode.dark => 'Koyu',
-  };
 }
 
 class _BackendLoadError extends StatelessWidget {

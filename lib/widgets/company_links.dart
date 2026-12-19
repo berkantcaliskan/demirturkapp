@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_select.dart';
 import 'website_blurred_background.dart';
 
 class CompanyLink {
@@ -12,8 +13,8 @@ class CompanyLink {
 }
 
 const companyPhone = CompanyLink(
-  '0 (531) 373 00 54',
-  'tel:+905313730054',
+  '444 6 954',
+  'tel:4446954',
   Icons.phone_outlined,
 );
 const companyEmail = CompanyLink(
@@ -92,24 +93,14 @@ class CompanyLinksFooter extends StatelessWidget {
   const CompanyLinksFooter({super.key});
 
   Future<void> _chooseStore(BuildContext context) async {
-    final selected = await showDialog<CompanyLink>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Sahibinden mağazalarımız'),
-        children: [
-          for (final link in _sahibindenLinks)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, link),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(link.label),
-              ),
-            ),
-        ],
-      ),
+    final selected = await showAppMenu<CompanyLink>(
+      context,
+      options: [
+        for (final link in _sahibindenLinks) AppMenuOption(link, link.label),
+      ],
     );
     if (selected != null && context.mounted) {
-      await openCompanyLink(context, selected);
+      await openCompanyLink(context, selected.value);
     }
   }
 
@@ -119,11 +110,13 @@ class CompanyLinksFooter extends StatelessWidget {
     spacing: 2,
     children: [
       for (final link in _socialLinks) _button(context, link),
-      IconButton(
-        tooltip: 'Sahibinden mağazalarımız',
-        onPressed: () => _chooseStore(context),
-        icon: const Icon(Icons.storefront_outlined, size: 21),
-        color: AppGlass.textSecondary(context),
+      Builder(
+        builder: (context) => IconButton(
+          tooltip: 'Sahibinden mağazalarımız',
+          onPressed: () => _chooseStore(context),
+          icon: const Icon(Icons.storefront_outlined, size: 21),
+          color: AppGlass.textSecondary(context),
+        ),
       ),
       _button(context, _hepsiemlak),
       _button(context, companyPhone),
@@ -160,7 +153,6 @@ class CompanyLinksCard extends StatelessWidget {
       children: [
         for (final link in [..._socialLinks, ..._sahibindenLinks, _hepsiemlak])
           _CompanyLinkTile(link: link),
-        const _CompanyLinkTile(link: companyPhone),
         const _CompanyLinkTile(link: companyEmail),
       ],
     ),
@@ -175,7 +167,7 @@ class CompanyContactCard extends StatelessWidget {
     padding: EdgeInsets.symmetric(vertical: 4),
     child: Column(
       children: [
-        _CompanyLinkTile(link: companyPhone),
+        _CompanyLinkTile(link: companyPhone, bold: true),
         _CompanyLinkTile(link: companyEmail),
         _CompanyLinkTile(link: companyOffice),
       ],
@@ -183,17 +175,32 @@ class CompanyContactCard extends StatelessWidget {
   );
 }
 
+class CompanyPhoneCard extends StatelessWidget {
+  const CompanyPhoneCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => const GlassCard(
+    padding: EdgeInsets.symmetric(vertical: 4),
+    child: _CompanyLinkTile(link: companyPhone, bold: true),
+  );
+}
+
 class _CompanyLinkTile extends StatelessWidget {
-  const _CompanyLinkTile({required this.link});
+  const _CompanyLinkTile({required this.link, this.bold = false});
 
   final CompanyLink link;
+  final bool bold;
 
   @override
   Widget build(BuildContext context) => ListTile(
     leading: Icon(link.icon, color: AppGlass.textSecondary(context)),
     title: Text(
       link.label,
-      style: TextStyle(color: AppGlass.textPrimary(context), fontSize: 13),
+      style: TextStyle(
+        color: AppGlass.textPrimary(context),
+        fontSize: bold ? 16 : 13,
+        fontWeight: bold ? FontWeight.w700 : null,
+      ),
     ),
     trailing: Icon(
       Icons.chevron_right,

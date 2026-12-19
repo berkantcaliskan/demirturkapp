@@ -12,6 +12,7 @@ import '../../widgets/crm_finance_link_button.dart';
 import '../../widgets/crm_transfer_review_sheet.dart';
 import 'admin_support_inbox_screen.dart';
 import 'project_videos_sheet.dart';
+import '../../widgets/app_select.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../customer/customer_support_screen.dart';
 
@@ -1554,42 +1555,38 @@ class _CustomerFolderAssignmentState extends State<CustomerFolderAssignment> {
         ownerId: _ownerId,
       );
       if (!mounted) return;
-      final selection = await showDialog<({String? id})>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('Kişisel klasör seç'),
-          children: [
-            if (folders.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('Önce bir klasör oluşturun.'),
-              ),
-            if (currentFolderId != null)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, (id: null)),
-                child: const Text('Klasörden çıkar'),
-              ),
-            for (final folder in folders)
-              SimpleDialogOption(
-                onPressed: () =>
-                    Navigator.pop(context, (id: folder['id'].toString())),
-                child: Text(folder['name'].toString()),
-              ),
-          ],
-        ),
+      final options = [
+        if (currentFolderId != null)
+          const AppMenuOption<String?>(null, 'Klasörden çıkar'),
+        for (final folder in folders)
+          AppMenuOption<String?>(
+            folder['id'].toString(),
+            folder['name'].toString(),
+          ),
+      ];
+      if (options.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Önce bir klasör oluşturun.')),
+        );
+        return;
+      }
+      final selection = await showAppMenu<String?>(
+        context,
+        options: options,
+        selected: currentFolderId,
       );
       if (selection == null || !mounted) return;
       final accountId = widget.delegatedAccountId;
       if (accountId == null) {
         await widget.repository.assignCustomerFolder(
           customerId: widget.customer.id,
-          folderId: selection.id,
+          folderId: selection.value,
         );
       } else {
         await widget.repository.performPortalAccountAction(
           accountId,
           'assign_folder',
-          {'customer_id': widget.customer.id, 'folder_id': selection.id},
+          {'customer_id': widget.customer.id, 'folder_id': selection.value},
         );
       }
       await widget.onChanged();

@@ -8,6 +8,7 @@ import '../../services/account_pdf_export.dart';
 import '../../services/portal_repository.dart';
 import '../../utils/turkish_phone_input_formatter.dart';
 import '../../widgets/about_card.dart';
+import '../../widgets/app_select.dart';
 import '../../widgets/company_links.dart';
 import '../../widgets/app_text_size.dart';
 import '../../widgets/website_blurred_background.dart';
@@ -279,42 +280,33 @@ class _CustomerAccountSettingsState extends State<CustomerAccountSettings> {
       if (!_loaded && _error == null)
         const Center(child: CircularProgressIndicator()),
       if (_loaded) ...[
-        GlassCard(
-          child: Column(
-            children: [
-              TextField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Adı ve Soyadı'),
-                maxLength: 100,
-                enabled: !_busy,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                readOnly: (_account['email'] ?? '').isNotEmpty,
-                decoration: const InputDecoration(
-                  labelText: 'E-posta',
-                  helperText:
-                      'E-posta adresi kaydedildikten sonra değiştirilemez.',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [TurkishPhoneInputFormatter()],
-                decoration: const InputDecoration(
-                  labelText: 'Telefon numarası',
-                ),
-                enabled: !_busy,
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _busy ? null : _save,
-                child: const Text('Bilgileri kaydet'),
-              ),
-            ],
+        PillField(
+          controller: _name,
+          label: 'Adı ve Soyadı',
+          maxLength: 100,
+          enabled: !_busy,
+        ),
+        const SizedBox(height: 10),
+        PillField(
+          controller: _email,
+          label: 'E-posta',
+          keyboardType: TextInputType.emailAddress,
+          readOnly: (_account['email'] ?? '').isNotEmpty,
+          help: 'E-posta adresi kaydedildikten sonra değiştirilemez.',
+        ),
+        const SizedBox(height: 10),
+        PillField(
+          controller: _phone,
+          label: 'Telefon numarası',
+          keyboardType: TextInputType.phone,
+          inputFormatters: [TurkishPhoneInputFormatter()],
+          enabled: !_busy,
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: FilledButton(
+            onPressed: _busy ? null : _save,
+            child: const Text('Bilgileri kaydet'),
           ),
         ),
         const SizedBox(height: 16),
@@ -341,31 +333,9 @@ class _CustomerAccountSettingsState extends State<CustomerAccountSettings> {
                 title: const Text('Şifreyi değiştir'),
                 onTap: _busy ? null : _password,
               ),
-              ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: const Text('Görünüm ayarları'),
-                trailing: DropdownButton<ThemeMode>(
-                  value: widget.state.themeMode,
-                  items: const [
-                    DropdownMenuItem(
-                      value: ThemeMode.system,
-                      child: Text('Sistem'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.light,
-                      child: Text('Aydınlık'),
-                    ),
-                    DropdownMenuItem(
-                      value: ThemeMode.dark,
-                      child: Text('Koyu'),
-                    ),
-                  ],
-                  onChanged: _busy
-                      ? null
-                      : (mode) {
-                          if (mode != null) widget.onThemeChanged(mode);
-                        },
-                ),
+              ThemeModeSetting(
+                value: widget.state.themeMode,
+                onChanged: _busy ? null : widget.onThemeChanged,
               ),
               TextSizeSetting(
                 value: widget.state.textSize,

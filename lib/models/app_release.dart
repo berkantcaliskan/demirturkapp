@@ -11,6 +11,8 @@ class AppRelease {
 const appReleases = [
   AppRelease('1.0.24', '19 Aralık 2026', [
     'Ayarlar’a Hakkında bölümü eklendi: uygulama sürümünüzü ve yenilikleri görebilirsiniz.',
+    'Hesabım ekranı ve açılır menüler yenilendi.',
+    'Şirket telefonumuz 444 6 954 oldu.',
   ]),
   AppRelease('1.0.23', '19 Aralık 2026', [
     'T.C. kimlik veya vergi numaranızla sözleşmenizi ve ödeme planınızı hesabınıza bağlayabilirsiniz.',
