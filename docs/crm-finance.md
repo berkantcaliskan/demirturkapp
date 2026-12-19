@@ -1,8 +1,7 @@
 # e-Demirtürk financial integration
 
-Status: **code and isolated tests only; not deployed to either live project**.
-The user explicitly deferred connecting the CRM Supabase project. Current live
-accounts and financial records have not been changed by this implementation.
+Status: **live on both projects since 2026-12-19**, including the per-minute job.
+No customer is linked yet; the app build with the sign-up field is not released.
 
 ## Ownership and data flow
 
@@ -62,7 +61,10 @@ as soon as they register. Contracts are **not** approved in Mobil.
    link them with **Bağla** after checking the identity.
 8. **Returning customers.** Deleting an account keeps the business record. The
    same person can register again and claim it; notes and receipts move along.
-9. **Numbers.** Mobil-issued `S/YYYY######` numbers skip numbers reserved by a
+9. **Project names.** Spellings such as `YENİŞEHİR 3.ETAP` are stored as
+   `Yenişehir 3` (`portal_private.canonical_project_name`), because project
+   videos are matched by project name. A new project family must be added there.
+10. **Numbers.** Mobil-issued `S/YYYY######` numbers skip numbers reserved by a
    CRM record, and a linked CRM number cannot be changed outside these functions.
 
 Payments are marked in e-Demirtürk (Tahsilatlar, **Ödendi**); Mobil displays the
@@ -183,7 +185,7 @@ CRM-controlled note paid: accounting must record the collection in e-Demirtürk.
 Receipt upload remains available in the portal; review of receipts on CRM
 notes happens in e-Demirtürk (see above).
 
-### Rollout of the automatic transfer (not applied yet)
+### Rollout of the automatic transfer (steps 1-4 done 2026-12-19)
 
 Do these in order, only after the finance bridge above is live:
 
@@ -200,7 +202,7 @@ Do these in order, only after the finance bridge above is live:
 7. Smoke test with a test customer: open a record in e-Demirtürk, check it in
    **CRM aktarımları**, register with the same phone and number.
 
-### Rollout of CRM receipt review (not applied yet)
+### Rollout of CRM receipt review (steps 1-3 done 2026-12-19)
 
 1. Mobile: apply `20261208140000_crm_receipt_review.sql` (after the transfer
    migration). From then on, receipts on CRM notes can no longer be decided in

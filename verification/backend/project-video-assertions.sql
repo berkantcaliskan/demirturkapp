@@ -84,4 +84,34 @@ do $$ begin
   if exists(select 1 from public.project_videos) then raise exception 'Customer without a project reads videos'; end if;
 end $$;
 reset role;
+
+-- CRM spellings of one project are stored under one name; other names stay as written.
+do $$ declare spelling text[]; begin
+  foreach spelling slice 1 in array array[
+    ['YENİŞEHİR 3.ETAP','Yenişehir 3'], ['Yenişehir 3','Yenişehir 3'], ['YENİŞEHİR 2.ETAP','Yenişehir 2'],
+    ['ALMİNA 2 EVLERİ','Almina 2'], ['ALMİNA EVLERİ 2 B GİRİŞ D:3','Almina 2'], ['Almina 2','Almina 2'],
+    ['ASEL DOĞA EVLERİ 3','Asel Doğa Evleri 3'], ['Asel Doğa Evleri','Asel Doğa Evleri'],
+    ['Yenişehir','Yenişehir'], ['Demo Proje 3','Demo Proje 3'], ['','']
+  ] loop
+    if portal_private.canonical_project_name(spelling[1]) is distinct from spelling[2] then
+      raise exception 'Wrong project name for %: %', spelling[1], portal_private.canonical_project_name(spelling[1]);
+    end if;
+  end loop;
+end $$;
+update public.customers set contract_status='approved',project_name='YENİŞEHİR 3.ETAP' where id=current_setting('audit.video_a')::uuid;
+do $$ begin
+  if (select project_name from public.customers where id=current_setting('audit.video_a')::uuid) <> 'Yenişehir 3' then
+    raise exception 'Customer project name was not normalised';
+  end if;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','50000000-0000-0000-0000-000000000004',false);
+insert into public.project_videos(project_name,title,instagram_url) values('YENİŞEHİR 3.ETAP','Cephe','https://www.instagram.com/reel/VIDEO_EEE/');
+select set_config('request.jwt.claim.sub','50000000-0000-0000-0000-000000000001',false);
+do $$ begin
+  if (select array_agg(title order by title) from public.project_videos) is distinct from array['Cephe','Kaba inşaat'] then
+    raise exception 'Customer with a CRM project spelling misses videos';
+  end if;
+end $$;
+reset role;
 rollback;
