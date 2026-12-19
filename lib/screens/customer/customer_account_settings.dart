@@ -7,6 +7,7 @@ import '../../services/auth_repository.dart';
 import '../../services/account_pdf_export.dart';
 import '../../services/portal_repository.dart';
 import '../../utils/turkish_phone_input_formatter.dart';
+import '../../widgets/about_card.dart';
 import '../../widgets/company_links.dart';
 import '../../widgets/app_text_size.dart';
 import '../../widgets/website_blurred_background.dart';
@@ -419,6 +420,8 @@ class _CustomerAccountSettingsState extends State<CustomerAccountSettings> {
       const CompanyContactCard(),
       const SizedBox(height: 12),
       const CompanyLinksCard(),
+      const SizedBox(height: 12),
+      const AboutCard(),
       const SizedBox(height: 18),
       if (_busy)
         const Center(
