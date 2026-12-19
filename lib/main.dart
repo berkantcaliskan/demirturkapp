@@ -393,12 +393,16 @@ class MainShell extends StatefulWidget {
   final bool connectBackend;
   final int initialCustomerTabIndex;
 
+  /// Sample data source for the local preview; used only without a backend.
+  final PortalRepository? previewRepository;
+
   const MainShell({
     super.key,
     required this.appState,
     required this.onLogout,
     this.connectBackend = true,
     this.initialCustomerTabIndex = 0,
+    this.previewRepository,
   }) : assert(initialCustomerTabIndex >= 0 && initialCustomerTabIndex <= 4);
 
   @override
@@ -487,6 +491,7 @@ class _MainShellState extends State<MainShell> {
       // The staff registration preview does not create a backend session.
       // Mark it ready so the shell can show the staff workspace instead of
       // leaving the user on an endless spinner.
+      _portalRepository = widget.previewRepository;
       _backendDataReady = true;
     }
   }
