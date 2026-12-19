@@ -4,8 +4,8 @@ import 'app_select.dart';
 
 enum AppTextSize {
   small('Küçük', 1.0),
-  medium('Orta', 1.2),
-  large('Büyük', 1.4);
+  medium('Orta', 1.1),
+  large('Büyük', 1.25);
 
   const AppTextSize(this.label, this.factor);
   final String label;

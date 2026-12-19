@@ -65,6 +65,8 @@ ThemeData withQuietTouch(ThemeData base) {
     overlayColor: overlay,
     shape: const WidgetStatePropertyAll(Pill75Border()),
   );
+  final dark = base.brightness == Brightness.dark;
+  const light = Color(0xFFF5F3F0);
   return base.copyWith(
     splashFactory: NoSplash.splashFactory,
     splashColor: Colors.transparent,
@@ -73,17 +75,48 @@ ThemeData withQuietTouch(ThemeData base) {
     focusColor: grey,
     listTileTheme: base.listTileTheme.copyWith(
       shape: const Pill75Border(
-        inset: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        inset: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 22),
+      horizontalTitleGap: 14,
+      minTileHeight: 58,
+      minVerticalPadding: 14,
+      titleTextStyle: base.textTheme.bodyLarge?.copyWith(
+        fontSize: 15,
+        letterSpacing: 0,
+      ),
+      subtitleTextStyle: base.textTheme.bodyMedium?.copyWith(
+        color: base.colorScheme.onSurfaceVariant,
+        fontSize: 12.5,
+        letterSpacing: 0,
+        height: 1.35,
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: button),
+    // The dark primary is nearly the background colour, so text buttons,
+    // spinners and cursors need a light one.
+    textButtonTheme: TextButtonThemeData(
+      style: dark
+          ? button.copyWith(
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.disabled)
+                    ? light.withValues(alpha: .38)
+                    : light,
+              ),
+            )
+          : button,
+    ),
+    progressIndicatorTheme: dark
+        ? base.progressIndicatorTheme.copyWith(color: light)
+        : null,
+    textSelectionTheme: dark
+        ? base.textSelectionTheme.copyWith(cursorColor: light)
+        : null,
     iconButtonTheme: IconButtonThemeData(style: button),
-    // The dark palette's own label colour is unreadable on its primary.
-    filledButtonTheme: base.brightness == Brightness.dark
+    filledButtonTheme: dark
         ? FilledButtonThemeData(
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF3A3531),
-              foregroundColor: const Color(0xFFF5F3F0),
+              foregroundColor: light,
             ),
           )
         : null,

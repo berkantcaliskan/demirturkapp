@@ -2,14 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_select.dart';
+import 'brand_icon.dart';
+import 'pill_shape.dart';
 import 'website_blurred_background.dart';
 
 class CompanyLink {
-  const CompanyLink(this.label, this.url, this.icon);
+  const CompanyLink(this.label, this.url, this.icon, [this.mark]);
 
   final String label;
   final String url;
   final IconData icon;
+
+  /// Brand logo shown instead of [icon].
+  final BrandMark? mark;
+
+  Widget image(Color color, double size) => mark == null
+      ? Icon(icon, size: size, color: color)
+      : BrandIcon(mark!, size: size, color: color);
 }
 
 const companyPhone = CompanyLink(
@@ -37,34 +46,40 @@ const _socialLinks = [
     'Instagram',
     'https://www.instagram.com/demirturkinsaat/',
     Icons.photo_camera_outlined,
+    BrandMark.instagram,
   ),
   CompanyLink(
     'YouTube',
     'https://www.youtube.com/@demirturkinsaatkarasu',
     Icons.smart_display_outlined,
+    BrandMark.youtube,
   ),
   CompanyLink(
     'TikTok',
     'https://www.tiktok.com/@demirturkinsaat',
     Icons.music_note_outlined,
+    BrandMark.tiktok,
   ),
 ];
 const _sahibindenLinks = [
   CompanyLink(
-    'Sahibinden · demirturkyapinsaat',
+    'Sahibinden 1',
     'https://demirturkyapinsaat.sahibinden.com/',
     Icons.storefront_outlined,
+    BrandMark.sahibinden,
   ),
   CompanyLink(
-    'Sahibinden · karasudemirturk',
+    'Sahibinden 2',
     'https://karasudemirturk.sahibinden.com/',
     Icons.storefront_outlined,
+    BrandMark.sahibinden,
   ),
 ];
 const _hepsiemlak = CompanyLink(
   'Hepsiemlak',
   'https://www.hepsiemlak.com/emlak-ofisi/demirturk-yapi-insaat-sanayi-ve-ticaret-limited-si-159946',
   Icons.apartment_outlined,
+  BrandMark.hepsiemlak,
 );
 
 Future<void> openCompanyLink(BuildContext context, CompanyLink link) async {
@@ -114,8 +129,10 @@ class CompanyLinksFooter extends StatelessWidget {
         builder: (context) => IconButton(
           tooltip: 'Sahibinden mağazalarımız',
           onPressed: () => _chooseStore(context),
-          icon: const Icon(Icons.storefront_outlined, size: 21),
-          color: AppGlass.textSecondary(context),
+          icon: _sahibindenLinks.first.image(
+            AppGlass.textSecondary(context),
+            21,
+          ),
         ),
       ),
       _button(context, _hepsiemlak),
@@ -127,34 +144,118 @@ class CompanyLinksFooter extends StatelessWidget {
   Widget _button(BuildContext context, CompanyLink link) => IconButton(
     tooltip: link.label,
     onPressed: () => openCompanyLink(context, link),
-    icon: Icon(link.icon, size: 21),
-    color: AppGlass.textSecondary(context),
+    icon: link.image(AppGlass.textSecondary(context), 21),
   );
 }
 
-class CompanyLinksCard extends StatelessWidget {
+/// Social accounts and e-mail, with the listing sites behind "show more".
+class CompanyLinksCard extends StatefulWidget {
   const CompanyLinksCard({super.key});
 
   @override
+  State<CompanyLinksCard> createState() => _CompanyLinksCardState();
+}
+
+class _CompanyLinksCardState extends State<CompanyLinksCard> {
+  bool _more = false;
+
+  Widget _row(List<(CompanyLink, String)> links) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final (link, label) in links)
+        Expanded(
+          child: _LinkButton(link: link, label: label),
+        ),
+    ],
+  );
+
+  @override
   Widget build(BuildContext context) => GlassCard(
-    padding: EdgeInsets.zero,
-    child: ExpansionTile(
-      title: Text(
-        'Demirtürk bağlantıları',
-        style: TextStyle(
-          color: AppGlass.textPrimary(context),
-          fontWeight: FontWeight.w700,
-          fontSize: 14,
+    padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+    child: Column(
+      children: [
+        Text(
+          'Demirtürk bağlantıları',
+          style: TextStyle(
+            color: AppGlass.textPrimary(context),
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _row([
+          for (final link in _socialLinks) (link, link.label),
+          (companyEmail, 'E-posta'),
+        ]),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _more
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _row([
+                    for (final link in [..._sahibindenLinks, _hepsiemlak])
+                      (link, link.label),
+                  ]),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        const SizedBox(height: 4),
+        TextButton(
+          onPressed: () => setState(() => _more = !_more),
+          style: TextButton.styleFrom(
+            foregroundColor: AppGlass.textSecondary(context),
+            textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_more ? 'Daha az göster' : 'Daha fazlasını gör'),
+              AnimatedRotation(
+                turns: _more ? .5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const Icon(Icons.keyboard_arrow_down, size: 20),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LinkButton extends StatelessWidget {
+  const _LinkButton({required this.link, required this.label});
+
+  final CompanyLink link;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      customBorder: const Pill75Border(),
+      onTap: () => openCompanyLink(context, link),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Column(
+          children: [
+            link.image(AppGlass.textPrimary(context), 24),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: AppGlass.textSecondary(context),
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      leading: const Icon(Icons.public_outlined),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      children: [
-        for (final link in [..._socialLinks, ..._sahibindenLinks, _hepsiemlak])
-          _CompanyLinkTile(link: link),
-        const _CompanyLinkTile(link: companyEmail),
-      ],
     ),
   );
 }
@@ -164,7 +265,7 @@ class CompanyContactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const GlassCard(
-    padding: EdgeInsets.symmetric(vertical: 4),
+    padding: EdgeInsets.symmetric(vertical: 8),
     child: Column(
       children: [
         _CompanyLinkTile(link: companyPhone, bold: true),
@@ -180,7 +281,7 @@ class CompanyPhoneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const GlassCard(
-    padding: EdgeInsets.symmetric(vertical: 4),
+    padding: EdgeInsets.symmetric(vertical: 8),
     child: _CompanyLinkTile(link: companyPhone, bold: true),
   );
 }

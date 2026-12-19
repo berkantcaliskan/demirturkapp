@@ -47,7 +47,7 @@ void main() {
       testWidgets('About card at ${brightness.name} scale $scale', (
         tester,
       ) async {
-        await tester.binding.setSurfaceSize(const Size(360, 900));
+        await tester.binding.setSurfaceSize(const Size(360, 1800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final key = GlobalKey();
         Widget app(bool history) => MaterialApp(
@@ -61,12 +61,7 @@ void main() {
           ),
           home: RepaintBoundary(
             key: key,
-            child: Scaffold(
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: AboutCard(showHistory: history),
-              ),
-            ),
+            child: AboutPage(showHistory: history),
           ),
         );
         Future<void> capture(String name) async {
@@ -90,7 +85,7 @@ void main() {
 
         await tester.pumpWidget(app(false));
         expect(
-          find.text('Demirtürk Mobil · Sürüm ${appReleases.first.version}'),
+          find.text('Sürüm ${appReleases.first.version}'),
           findsOneWidget,
         );
         expect(find.text('• ${appReleases.first.notes.first}'), findsOneWidget);

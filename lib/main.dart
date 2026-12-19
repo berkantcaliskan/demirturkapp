@@ -28,6 +28,7 @@ import 'screens/admin/admin_support_inbox_screen.dart';
 import 'screens/admin/account_preview_screen.dart';
 import 'widgets/app_select.dart';
 import 'widgets/pill_shape.dart';
+import 'widgets/settings_page.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
 import 'widgets/crm_contract_claim_card.dart';
@@ -1783,62 +1784,52 @@ class _StaffProfilePage extends StatelessWidget {
                     const SizedBox(height: 14),
                     ListenableBuilder(
                       listenable: appState,
-                      builder: (context, _) => ThemeModeSetting(
-                        value: appState.themeMode,
-                        onChanged: onThemeChanged,
-                      ),
-                    ),
-                    ListenableBuilder(
-                      listenable: appState,
-                      builder: (context, _) => TextSizeSetting(
-                        value: appState.textSize,
-                        onChanged: onTextSizeChanged,
-                      ),
-                    ),
-                    if ((role == UserRole.management ||
-                            role == UserRole.admin) &&
-                        staffId?.startsWith('Y') == true &&
-                        repository != null)
-                      ListTile(
-                        leading: const Icon(Icons.people_outline),
-                        title: const Text('Diğer hesaplar'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                PortalAccountsScreen(repository: repository!),
+                      builder: (context, _) => SettingsGroup(
+                        children: [
+                          ThemeModeSetting(
+                            value: appState.themeMode,
+                            onChanged: onThemeChanged,
                           ),
-                        ),
+                          TextSizeSetting(
+                            value: appState.textSize,
+                            onChanged: onTextSizeChanged,
+                          ),
+                          SettingsRow(
+                            icon: Icons.notifications_outlined,
+                            title: 'Bildirimler',
+                            onTap: onEnableNotifications,
+                          ),
+                          if ((role == UserRole.management ||
+                                  role == UserRole.admin) &&
+                              staffId?.startsWith('Y') == true &&
+                              repository != null)
+                            SettingsRow(
+                              icon: Icons.people_outline,
+                              title: 'Diğer hesaplar',
+                              opensPage: true,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PortalAccountsScreen(
+                                    repository: repository!,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    const SizedBox(height: 16),
+                    ),
+                    const SizedBox(height: 14),
                     const CompanyLinksCard(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     const CompanyPhoneCard(),
-                    ListTile(
-                      leading: const Icon(Icons.notifications_outlined),
-                      title: const Text('Bildirimler'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: onEnableNotifications,
+                    const SizedBox(height: 14),
+                    SettingsGroup(
+                      children: [
+                        AboutTile(showHistory: canSeeReleaseHistory(staffId)),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    AboutCard(showHistory: canSeeReleaseHistory(staffId)),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: 220,
-                      child: CupertinoButton(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        borderRadius: BorderRadius.circular(24),
-                        color: const Color(0xFFE11D48).withValues(alpha: .12),
-                        onPressed: () => unawaited(onLogout()),
-                        child: const Text(
-                          'Çıkış yap',
-                          style: TextStyle(
-                            color: Color(0xFFE11D48),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 24),
+                    LogoutButton(onPressed: () => unawaited(onLogout())),
                   ],
                 ),
               ),
