@@ -12,6 +12,8 @@ import 'services/portal_repository.dart';
 import 'services/push_notification_service.dart';
 import 'services/secure_session_storage.dart';
 import 'models/app_models.dart';
+import 'models/app_release.dart';
+import 'widgets/about_card.dart';
 import 'services/app_state.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/customer_account_settings.dart';
@@ -1833,6 +1835,8 @@ class _StaffProfilePage extends StatelessWidget {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: onEnableNotifications,
                     ),
+                    const SizedBox(height: 12),
+                    AboutCard(showHistory: canSeeReleaseHistory(staffId)),
                     const SizedBox(height: 20),
                     SizedBox(
                       width: 220,
