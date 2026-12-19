@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'pill_shape.dart';
 import 'website_blurred_background.dart';
 
 /// Red that stays readable on the light and dark surfaces.
@@ -78,7 +79,6 @@ class SettingsRow extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.subtitle,
-    this.danger = false,
     this.opensPage = false,
   });
 
@@ -86,15 +86,13 @@ class SettingsRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback? onTap;
-  final bool danger;
   final bool opensPage;
 
   @override
   Widget build(BuildContext context) {
-    final red = danger ? dangerColor(context) : null;
     return ListTile(
-      leading: Icon(icon, color: red),
-      title: Text(title, style: red == null ? null : TextStyle(color: red)),
+      leading: Icon(icon),
+      title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: opensPage
           ? Icon(
@@ -108,24 +106,36 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-/// Red card around an action that ends the session or the account.
-class DangerCard extends StatelessWidget {
-  const DangerCard({
+/// Red icon and label with no card or fill behind them.
+class DangerButton extends StatelessWidget {
+  const DangerButton({
     super.key,
     required this.icon,
     required this.title,
-    required this.onTap,
+    required this.onPressed,
   });
 
   final IconData icon;
   final String title;
-  final VoidCallback? onTap;
+  final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => GlassCard(
-    tone: GlassCardTone.urgentRed,
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: SettingsRow(icon: icon, title: title, danger: true, onTap: onTap),
+  Widget build(BuildContext context) => Center(
+    child: TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: dangerColor(context),
+        shape: const Pill75Border(),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      icon: Icon(icon, size: 19),
+      label: Text(title),
+    ),
   );
 }
 
@@ -135,6 +145,9 @@ class LogoutButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) =>
-      DangerCard(icon: Icons.logout, title: 'Çıkış yap', onTap: onPressed);
+  Widget build(BuildContext context) => DangerButton(
+    icon: Icons.logout,
+    title: 'Çıkış yap',
+    onPressed: onPressed,
+  );
 }
