@@ -89,9 +89,51 @@ class AboutPage extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 18),
+        const _Copyright(),
       ],
     );
   }
+}
+
+/// Small emblem, app name and the copyright line below the notes.
+class _Copyright extends StatelessWidget {
+  const _Copyright();
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            AppGlass.isDark(context)
+                ? 'assets/images/demirturk-emblem-white.png'
+                : 'assets/images/demirturk-emblem-dark.png',
+            height: 12,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            'Demirtürk Mobil',
+            style: TextStyle(
+              color: AppGlass.textSecondary(context),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+      Text(
+        '© 2026 Tüm hakları saklıdır.',
+        style: TextStyle(color: AppGlass.textMuted(context), fontSize: 11),
+      ),
+    ],
+  );
 }
 
 class _ReleaseNotes extends StatelessWidget {

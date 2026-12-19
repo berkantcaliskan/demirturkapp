@@ -7,43 +7,42 @@ class AppRelease {
 }
 
 /// Newest first; the first entry is this build. Tests keep it in step with
-/// `pubspec.yaml` and the App Store text in `fastlane/release_notes.txt`.
+/// `pubspec.yaml` and the App Store text in `fastlane/release_notes.txt`,
+/// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
-  AppRelease('1.0.24', '19 Aralık 2026', [
-    'Ayarlar’a Hakkında bölümü eklendi: uygulama sürümünüzü ve yenilikleri görebilirsiniz.',
-    'Hesabım ekranı ve açılır menüler yenilendi.',
+  AppRelease('1.0.25', '19 Aralık 2026', [
+    'Hesabım ekranı yenilendi.',
+    'Adres için harita seçimi eklendi.',
+    'Web sitemiz bağlantılara eklendi.',
     'Şirket telefonumuz 444 6 954 oldu.',
   ]),
+  AppRelease('1.0.24', '19 Aralık 2026', ['Hakkında bölümü eklendi.']),
   AppRelease('1.0.23', '19 Aralık 2026', [
-    'T.C. kimlik veya vergi numaranızla sözleşmenizi ve ödeme planınızı hesabınıza bağlayabilirsiniz.',
-    'Projenizin inşa sürecini gösteren videoları uygulamadan izleyebilirsiniz.',
+    'Sözleşmeyi hesaba bağlama eklendi.',
+    'İnşa süreci videoları eklendi.',
     'Yazı tipi ve görünüm yenilendi.',
   ]),
   AppRelease('1.0.22', '28 Kasım 2026', [
-    'App Store’da yayımlanan ilk sürüm.',
-    'Hesap ayarları: bilgileri güncelleme, verileri PDF indirme ve hesabı silme.',
-    'Ödeme planı e-Demirtürk ile eşleştirilebiliyor, kısmi ödemeler görünüyor.',
-    'Taksit listesi sadeleşti, yazı boyutu seçeneği eklendi.',
-    'Kayıtta Gizlilik Politikası onayı eklendi.',
+    'App Store’daki ilk sürüm.',
+    'Bilgi güncelleme, PDF ve hesap silme.',
+    'e-Demirtürk ödeme planı eşleştirmesi.',
+    'Kısmi ödemeler ve yazı boyutu ayarı.',
+    'Kayıtta gizlilik onayı eklendi.',
   ]),
   AppRelease('1.0.15', '27 Kasım 2026', [
-    'iPhone sürümünün hazırlığı tamamlandı.',
-    'Yönetim, müşteri ekranını önizleyebiliyor.',
-    'Bildirimler, oturum güvenliği ve hata mesajları iyileştirildi.',
+    'iPhone sürümü hazırlandı.',
+    'Yönetime müşteri ekranı önizlemesi.',
+    'Bildirim ve güvenlik iyileştirmeleri.',
     'Şirket bağlantıları eklendi.',
   ]),
   AppRelease('1.0.11', '14 Kasım 2026', [
-    'Müşteri verilerinin erişim izinleri sıkılaştırıldı.',
-    'Banka hesabı tanımlı olmadığında oluşan sorun giderildi.',
+    'Veri erişim izinleri sıkılaştırıldı.',
+    'Banka hesabı hatası giderildi.',
   ]),
-  AppRelease('1.0.10', '13 Kasım 2026', ['Şifre girişindeki sorun giderildi.']),
+  AppRelease('1.0.10', '13 Kasım 2026', ['Şifre girişi hatası giderildi.']),
   AppRelease('1.0.9', '13 Kasım 2026', ['Telefon numarasıyla giriş eklendi.']),
-  AppRelease('1.0.8', '12 Kasım 2026', [
-    'Sözleşme eşleştirme eklendi, telefon numarası girişi iyileştirildi.',
-  ]),
-  AppRelease('1.0.3', '12 Kasım 2026', [
-    'Uygulama sunucuya bağlandı: hesaplar, sözleşmeler, mesajlar ve dekontlar.',
-  ]),
+  AppRelease('1.0.8', '12 Kasım 2026', ['Sözleşme eşleştirme eklendi.']),
+  AppRelease('1.0.3', '12 Kasım 2026', ['Uygulama sunucuya bağlandı.']),
   AppRelease('1.0.0', '5 Kasım 2026', ['İlk tasarım sürümü.']),
 ];
 
