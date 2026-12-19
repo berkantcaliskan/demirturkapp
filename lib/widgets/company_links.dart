@@ -62,6 +62,11 @@ const companyPrivacy = CompanyLink(
   'https://www.demirturkinsaat.com/gizlilik-politikasi-20122026',
   Icons.privacy_tip_outlined,
 );
+const _website = CompanyLink(
+  'Web sitesi',
+  'https://www.demirturkinsaat.com/',
+  Icons.language,
+);
 const _socialLinks = [
   CompanyLink(
     'Instagram',
@@ -84,7 +89,7 @@ const _socialLinks = [
 ];
 const _sahibindenLinks = [
   CompanyLink(
-    'Sahibinden 1',
+    'Sahibinden',
     'https://demirturkyapinsaat.sahibinden.com/',
     Icons.storefront_outlined,
     BrandMark.sahibinden,
@@ -176,16 +181,16 @@ class CompanyLinksFooter extends StatelessWidget {
   );
 }
 
-/// Social accounts, e-mail and the listing sites, four to a row.
+/// Website, social accounts, e-mail and the listing sites, four to a row.
 class CompanyLinksCard extends StatelessWidget {
   const CompanyLinksCard({super.key});
 
   @override
   Widget build(BuildContext context) {
     final links = [
-      for (final link in _socialLinks) (link, link.label),
+      for (final link in [_website, ..._socialLinks]) (link, link.label),
       (companyEmail, 'E-posta'),
-      for (final link in [..._sahibindenLinks, _hepsiemlak]) (link, link.label),
+      for (final link in [_hepsiemlak, ..._sahibindenLinks]) (link, link.label),
     ];
     return GlassCard(
       padding: const EdgeInsets.fromLTRB(10, 18, 10, 10),
@@ -239,15 +244,31 @@ class _LinkButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
         child: Column(
           children: [
-            link.image(AppGlass.textPrimary(context), 24),
+            if (identical(link, _website))
+              // Our emblem in one colour, like the other logos.
+              Image.asset(
+                'assets/images/demirturk-emblem-white.png',
+                width: 28,
+                height: 24,
+                fit: BoxFit.contain,
+                color: AppGlass.textPrimary(context),
+              )
+            else
+              link.image(AppGlass.textPrimary(context), 24),
             const SizedBox(height: 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: AppGlass.textSecondary(context),
-                  fontSize: 11.5,
+            // Same height for every label, so one that is scaled down to fit
+            // stays on the line of its neighbours.
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(11.5) * 1.4,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: AppGlass.textSecondary(context),
+                    fontSize: 11.5,
+                    height: 1.25,
+                  ),
                 ),
               ),
             ),

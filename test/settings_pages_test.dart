@@ -70,22 +70,27 @@ void main() {
         expect(find.text('Hesabımı sil'), findsNothing);
         expect(find.text('Şifreyi değiştir'), findsNothing);
 
-        // Every company link is visible at once, under a left-aligned title.
-        for (final label in ['Instagram', 'YouTube', 'TikTok', 'E-posta']) {
-          expect(find.text(label), findsOneWidget);
+        // Every company link is visible at once, in two rows of four, under a
+        // left-aligned title.
+        for (final row in [
+          ['Web sitesi', 'Instagram', 'YouTube', 'TikTok'],
+          ['E-posta', 'Hepsiemlak', 'Sahibinden', 'Sahibinden 2'],
+        ]) {
+          final centers = [
+            for (final label in row) tester.getCenter(find.text(label)),
+          ];
+          final x = [for (final center in centers) center.dx];
+          expect(x, [...x]..sort());
+          for (final center in centers) {
+            expect(center.dy, closeTo(centers.first.dy, .5));
+          }
         }
+        expect(find.text('Sahibinden 1'), findsNothing);
         expect(find.text('Daha fazlasını gör'), findsNothing);
         expect(
           tester.getTopLeft(find.text('Demirtürk bağlantıları')).dx,
           lessThan(50),
         );
-        final sites = [
-          'Sahibinden 1',
-          'Sahibinden 2',
-          'Hepsiemlak',
-        ].map((label) => tester.getCenter(find.text(label)).dy).toList();
-        // Side by side: labels may differ by a pixel when scaled to fit.
-        expect(sites, everyElement(closeTo(sites.first, 2)));
         expect(tester.takeException(), isNull);
 
         // Logout is plain red text: no card around it, no fill behind it.
