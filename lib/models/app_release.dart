@@ -13,6 +13,7 @@ const appReleases = [
   AppRelease('1.0.26', '20 Aralık 2026', [
     'iPhone’da anlık bildirimler eklendi.',
     'Satış danışmanınız otomatik atanır.',
+    'Ana ekran hizalaması düzeltildi.',
   ]),
   AppRelease('1.0.25', '19 Aralık 2026', [
     'Hesabım ekranı yenilendi.',
