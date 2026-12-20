@@ -1,7 +1,7 @@
 import datetime
 import unittest
 
-from release import IOS_BUNDLE, missing_credentials, profile_metadata, version_metadata
+from release import IOS_BUNDLE, missing_credentials, profile_metadata, require_ios_push, version_metadata
 
 
 class ReleaseMetadataTest(unittest.TestCase):
@@ -40,13 +40,27 @@ class SigningProfileTest(unittest.TestCase):
         self.now = datetime.datetime(2026, 11, 27, tzinfo=datetime.timezone.utc)
         self.profile = {
             'TeamIdentifier': ['TEAM123456'], 'ApplicationIdentifierPrefix': ['PREFIX1234'],
-            'Entitlements': {'application-identifier': f'PREFIX1234.{IOS_BUNDLE}', 'get-task-allow': False},
+            'Entitlements': {'application-identifier': f'PREFIX1234.{IOS_BUNDLE}', 'get-task-allow': False,
+                             'aps-environment': 'production'},
             'ExpirationDate': datetime.datetime(2027, 1, 1),
             'UUID': '12345678-1234-1234-1234-123456789abc', 'Name': 'Demirturk App Store',
         }
 
     def test_distribution_profile_accepts_distinct_app_prefix(self):
         self.assertEqual(profile_metadata(self.profile, 'TEAM123456', self.now)['name'], 'Demirturk App Store')
+
+    def test_rejects_profile_without_production_push(self):
+        for value in (None, 'development'):
+            entitlements = {**self.profile['Entitlements'], 'aps-environment': value}
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'push'):
+                profile_metadata({**self.profile, 'Entitlements': entitlements}, 'TEAM123456', self.now)
+
+    def test_ios_release_needs_firebase_identifiers(self):
+        filled = "_iosAppId = '1:833952865318:ios:0a1b2c';\n_iosApiKey = 'AIzaTest-Key_1';"
+        require_ios_push(filled)
+        for source in ("_iosAppId = '';\n_iosApiKey = '';", filled.replace(':ios:', ':android:')):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                require_ios_push(source)
 
     def test_rejects_wrong_app_team_expiry_and_non_store_profiles(self):
         for changes in [

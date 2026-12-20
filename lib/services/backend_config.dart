@@ -33,6 +33,11 @@ class BackendConfig {
 /// Firebase values are supplied by FlutterFire at build time. These values are
 /// public client identifiers; service-account credentials remain server-side.
 class FirebaseBackendConfig {
+  // From the iOS app registered in the Firebase project (GoogleService-Info.plist:
+  // GOOGLE_APP_ID and API_KEY).
+  static const _iosAppId = '1:833952865318:ios:d3ba4c005ca47244715ae7';
+  static const _iosApiKey = 'AIzaSyB5ZvEfDOdPvFDszruP64cxNKX3DFvkTaE';
+
   const FirebaseBackendConfig({
     required this.apiKey,
     required this.appId,
@@ -56,19 +61,27 @@ class FirebaseBackendConfig {
       projectId.isNotEmpty;
 
   factory FirebaseBackendConfig.fromEnvironment() {
+    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     var appId = const String.fromEnvironment('FIREBASE_APP_ID');
+    var apiKey = const String.fromEnvironment('FIREBASE_API_KEY');
+    var iosBundleId = const String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID');
+    if (apiKey.isEmpty) {
+      apiKey = ios ? _iosApiKey : 'AIzaSyA_fNZAB0fGLFV9Arbk4iEklgB85NFOlEk';
+    }
+    if (iosBundleId.isEmpty && ios) {
+      iosBundleId = 'com.sirket.senettakip.senetTakip';
+    }
     if (appId.isEmpty) {
       appId = kIsWeb
           ? '1:833952865318:web:7c0e25f433f20b2f715ae7'
           : defaultTargetPlatform == TargetPlatform.android
           ? '1:833952865318:android:ba089ccca4bf1b14715ae7'
+          : ios
+          ? _iosAppId
           : '';
     }
     return FirebaseBackendConfig(
-      apiKey: const String.fromEnvironment(
-        'FIREBASE_API_KEY',
-        defaultValue: 'AIzaSyA_fNZAB0fGLFV9Arbk4iEklgB85NFOlEk',
-      ),
+      apiKey: apiKey,
       appId: appId,
       senderId: const String.fromEnvironment(
         'FIREBASE_SENDER_ID',
@@ -78,7 +91,7 @@ class FirebaseBackendConfig {
         'FIREBASE_PROJECT_ID',
         defaultValue: 'demirturk-mobil-4954e',
       ),
-      iosBundleId: const String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID'),
+      iosBundleId: iosBundleId,
       webVapidKey: const String.fromEnvironment('FIREBASE_WEB_VAPID_KEY'),
     );
   }

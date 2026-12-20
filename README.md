@@ -29,6 +29,17 @@ Android Firebase configuration is present. iOS push still needs its own
 Firebase app registration, APNs credentials and signing capability. Until
 that platform setup is completed, the app continues without iOS push.
 
+To finish iOS push:
+
+1. Register `com.sirket.senettakip.senetTakip` in the Firebase project and copy
+   its app ID and API key to `_iosAppId` and `_iosApiKey` in
+   `lib/services/backend_config.dart`.
+2. Enable Push Notifications for the App ID in Apple Developer, create an APNs
+   key and upload it under Firebase > Cloud Messaging.
+3. Renew the App Store provisioning profile and replace the
+   `IOS_PROFILE_BASE64` secret. The release stops early if 1 or 3 is missing.
+4. Test on a physical iPhone through TestFlight.
+
 The pending migration `20261122125818_harden_portal_runtime.sql` and updated
 registration functions are source changes, **not deployed by creating this
 branch**. Before applying that migration to an existing backend, first deploy
