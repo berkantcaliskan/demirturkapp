@@ -34,9 +34,9 @@ class BackendConfig {
 /// public client identifiers; service-account credentials remain server-side.
 class FirebaseBackendConfig {
   // From the iOS app registered in the Firebase project (GoogleService-Info.plist:
-  // GOOGLE_APP_ID and API_KEY). While they are empty, iOS runs without push.
-  static const _iosAppId = '';
-  static const _iosApiKey = '';
+  // GOOGLE_APP_ID and API_KEY).
+  static const _iosAppId = '1:833952865318:ios:d3ba4c005ca47244715ae7';
+  static const _iosApiKey = 'AIzaSyB5ZvEfDOdPvFDszruP64cxNKX3DFvkTaE';
 
   const FirebaseBackendConfig({
     required this.apiKey,
