@@ -64,7 +64,15 @@ as soon as they register. Contracts are **not** approved in Mobil.
 9. **Project names.** Spellings such as `YENİŞEHİR 3.ETAP` are stored as
    `Yenişehir 3` (`portal_private.canonical_project_name`), because project
    videos are matched by project name. A new project family must be added there.
-10. **Numbers.** Mobil-issued `S/YYYY######` numbers skip numbers reserved by a
+10. **Sales advisor.** The record carries `advisorId`, the CRM user id of the advisor
+    chosen in the customer folder, else on the contract, else on the payment
+    plan. `portal_private.crm_advisor_accounts` maps it to a Mobil sales advisor;
+    names are never compared, because an assigned advisor can open the customer's
+    contract. An empty value keeps the advisor set in Mobil; an advisor without a
+    mapping leaves the customer unassigned. A new advisor needs a Mobil account
+    and one row in that table; records sent earlier are applied again when they
+    next change in the CRM.
+11. **Numbers.** Mobil-issued `S/YYYY######` numbers skip numbers reserved by a
    CRM record, and a linked CRM number cannot be changed outside these functions.
 
 Payments are marked in e-Demirtürk (Tahsilatlar, **Ödendi**); Mobil displays the
@@ -201,6 +209,16 @@ Do these in order, only after the finance bridge above is live:
 6. Release an app build with the sign-up field.
 7. Smoke test with a test customer: open a record in e-Demirtürk, check it in
    **CRM aktarımları**, register with the same phone and number.
+
+### Rollout of the sales advisor
+
+In this order, otherwise records are read once without their advisor:
+
+1. Mobile: apply `20261220120000_crm_sales_advisor.sql`.
+2. Mobile: add the advisors to `portal_private.crm_advisor_accounts`.
+3. Mobile: deploy `crm-finance-worker`.
+4. CRM: apply `20261220120000_mobile_feed_advisor.sql`. Every record is sent once
+   more with its advisor on the next run.
 
 ### Rollout of CRM receipt review (steps 1-3 done 2026-12-19)
 

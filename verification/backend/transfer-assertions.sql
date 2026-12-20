@@ -318,3 +318,37 @@ DO $$ DECLARE issued text; BEGIN
  IF issued <> 'S/2027000002' THEN RAISE EXCEPTION 'Mobil issued a CRM-reserved number: %', issued; END IF;
 END $$;
 RESET ROLE;
+
+-- Sales advisor: comes from the CRM record, matched through the explicit account table only.
+DO $$ BEGIN
+ IF has_table_privilege('authenticated', 'portal_private.crm_advisor_accounts', 'SELECT') OR has_table_privilege('anon', 'portal_private.crm_advisor_accounts', 'SELECT')
+ THEN RAISE EXCEPTION 'Advisor accounts readable'; END IF;
+END $$;
+INSERT INTO portal_private.crm_advisor_accounts(crm_user_id, profile_id) VALUES
+ ('auth-first', '10000000-0000-0000-0000-000000000003'), ('auth-second', '10000000-0000-0000-0000-000000000006'), ('auth-accounting', '10000000-0000-0000-0000-000000000004');
+DO $$
+DECLARE cursor_now bigint; step record; got uuid; customer uuid := current_setting('tr.a')::uuid;
+ base jsonb := pg_temp.rec(1, 1, 'Ayşe Aktarım', '12345678901', '905991000001', 'CRM-0001', ARRAY[pg_temp.plan(1)], 'A-1', 2);
+ other jsonb := pg_temp.rec(1, 8, 'Ayşe Aktarım', '12345678901', '905991000001', 'CRM-0008', ARRAY[pg_temp.plan(8)], 'A-2');
+BEGIN
+ FOR step IN SELECT * FROM (VALUES
+  (1, base || '{"advisorId":"auth-first"}', '10000000-0000-0000-0000-000000000003'::uuid, 'advisor assigned'),
+  (2, base || '{"advisorId":""}', '10000000-0000-0000-0000-000000000003'::uuid, 'empty advisor keeps the current one'),
+  (3, base || '{"advisorId":"auth-second"}', '10000000-0000-0000-0000-000000000006'::uuid, 'advisor changed'),
+  (4, base || '{"advisorId":"auth-unknown"}', NULL::uuid, 'advisor without a Mobil account'),
+  (5, base || '{"advisorId":"auth-accounting"}', NULL::uuid, 'account that is not a sales advisor'),
+  (6, base, NULL::uuid, 'CRM that does not send the field'),
+  (7, other || '{"advisorId":"auth-first"}', '10000000-0000-0000-0000-000000000003'::uuid, 'advisor only on the second record'),
+  (8, base || '{"advisorId":"auth-second"}', '10000000-0000-0000-0000-000000000006'::uuid, 'contract record wins')) v(n, record, expected, label) ORDER BY n
+ LOOP
+  cursor_now := public.portal_crm_transfer_cursor();
+  PERFORM public.portal_crm_ingest_transfers(cursor_now, jsonb_build_array(step.record || jsonb_build_object('seq', cursor_now + 1)));
+  SELECT assigned_advisor_id INTO got FROM public.customers WHERE id = customer;
+  IF got IS DISTINCT FROM step.expected THEN RAISE EXCEPTION 'Sales advisor wrong (%): %', step.label, got; END IF;
+ END LOOP;
+ cursor_now := public.portal_crm_transfer_cursor();
+ BEGIN
+  PERFORM public.portal_crm_ingest_transfers(cursor_now, jsonb_build_array(base || jsonb_build_object('seq', cursor_now + 1, 'advisorId', 7)));
+  RAISE EXCEPTION 'Invalid advisor accepted';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
