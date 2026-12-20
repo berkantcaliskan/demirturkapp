@@ -8,6 +8,8 @@ export type FeedDocument = { id: string; revision: number; name: string; content
 export type FeedRecord = { seq: number; recordId: string; deleted: true } | {
   seq: number; recordId: string; deleted: false; fullName: string; nationalId: string; phone: string;
   contractNumber: string; projectName: string; unitLabel: string; planIds: string[]; document: FeedDocument | null;
+  /** CRM user id of the sales advisor; '' when nobody is chosen */
+  advisorId: string;
 }
 export type FeedPage = { records: FeedRecord[]; hasMore: boolean }
 export type FeedSummary = { pages: number; records: number; hasMore: boolean }
@@ -36,6 +38,7 @@ export function validateFeedRecord(value: any): FeedRecord {
     || typeof value.nationalId !== 'string' || !/^(\d{10,11})?$/.test(value.nationalId)
     || typeof value.phone !== 'string' || !/^905\d{9}$/.test(value.phone)
     || !text(value.contractNumber, 0, 40) || !text(value.projectName, 0, 200) || !text(value.unitLabel, 0, 120)
+    || (value.advisorId !== undefined && !text(value.advisorId, 0, 100))
     || !Array.isArray(value.planIds) || value.planIds.length > 50
     || !value.planIds.every((id: unknown) => typeof id === 'string' && uuid.test(id))) throw invalid()
   let document: FeedDocument | null = null
@@ -47,7 +50,7 @@ export function validateFeedRecord(value: any): FeedRecord {
   }
   // Only allowlisted fields continue to the database.
   const { fullName, nationalId, phone, contractNumber, projectName, unitLabel, planIds } = value
-  return { seq, recordId, deleted: false, fullName, nationalId, phone, contractNumber, projectName, unitLabel, planIds, document }
+  return { seq, recordId, deleted: false, fullName, nationalId, phone, contractNumber, projectName, unitLabel, planIds, document, advisorId: value.advisorId ?? '' }
 }
 
 export function validateFeedPage(value: any, after: number): FeedPage {

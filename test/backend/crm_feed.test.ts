@@ -9,7 +9,7 @@ const id = (n: number) => `b2000000-0000-0000-0000-00000000000${n}`
 const document = { id: id(9), revision: 3, name: 'Sözleşme S-2026000001.pdf', contentType: 'application/pdf' }
 const record = (n: number, overrides: Record<string, unknown> = {}) => ({
   seq: n, recordId: id(n), deleted: false, fullName: 'Test Müşteri', nationalId: '12345678901', phone: '905551112233',
-  contractNumber: `CRM-${n}`, projectName: 'Proje', unitLabel: 'A-1', planIds: [id(8)], document, ...overrides,
+  contractNumber: `CRM-${n}`, projectName: 'Proje', unitLabel: 'A-1', planIds: [id(8)], document, advisorId: 'auth-advisor', ...overrides,
 })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 function mockFetch(responses: Response[]) {
@@ -55,9 +55,18 @@ test('Error statuses map to fixed codes without upstream text', async () => {
 })
 
 test('Incomplete CRM records are valid: no T.C., contract, plan or file yet', () => {
-  const bare = record(1, { nationalId: '', contractNumber: '', projectName: '', unitLabel: '', planIds: [], document: null })
+  const bare = record(1, { nationalId: '', contractNumber: '', projectName: '', unitLabel: '', planIds: [], document: null, advisorId: '' })
   assert.deepEqual(validateFeedPage({ records: [bare, { seq: 2, recordId: id(2), deleted: true }], hasMore: false }, 0).records,
     [bare, { seq: 2, recordId: id(2), deleted: true }])
+})
+
+test('The sales advisor is passed on; a CRM that does not send it yet is still accepted', () => {
+  const read = (overrides: Record<string, unknown>) => {
+    const [value] = validateFeedPage({ records: [record(1, overrides)], hasMore: false }, 0).records
+    return value.deleted ? null : value.advisorId
+  }
+  assert.equal(read({}), 'auth-advisor')
+  assert.equal(read({ advisorId: undefined }), '')
 })
 
 test('Every record field is validated and one bad record rejects the whole page', () => {
@@ -68,6 +77,7 @@ test('Every record field is validated and one bad record rejects the whole page'
     { phone: '+905551112233' }, { phone: '05551112233' }, { phone: '' }, { phone: '904441112233' },
     { contractNumber: 'x'.repeat(41) }, { contractNumber: null }, { projectName: null }, { projectName: 'x'.repeat(201) },
     { unitLabel: undefined }, { unitLabel: 'x'.repeat(121) }, { planIds: null }, { planIds: ['x'] }, { planIds: Array(51).fill(id(1)) },
+    { advisorId: null }, { advisorId: 7 }, { advisorId: 'x'.repeat(101) },
     { document: undefined }, { document: { ...document, id: 'x' } }, { document: { ...document, contentType: 'text/html' } },
     { document: { ...document, name: '' } }, { document: { ...document, revision: -1 } },
   ]
