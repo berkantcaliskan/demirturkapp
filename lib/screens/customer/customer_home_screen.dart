@@ -240,15 +240,18 @@ class CustomerHomeScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                    child: Text(
-                      'Bu dönemdeki senet & taksitleriniz',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.3,
-                        color: AppGlass.textPrimary(context),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Bu dönemdeki senet & taksitleriniz',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
+                          color: AppGlass.textPrimary(context),
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -735,41 +738,33 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: _HeroFrostedMetricItem(
-                                      value: formatCompactCurrency(remaining),
-                                      label: 'Kalan',
-                                      icon: CupertinoIcons.creditcard,
+                                    child: _HeroMetricsRow(
                                       isDark: isDark,
+                                      items: [
+                                        (
+                                          formatCompactCurrency(remaining),
+                                          'Kalan',
+                                          CupertinoIcons.creditcard,
+                                        ),
+                                        (
+                                          formatCompactCurrency(paid),
+                                          'Ödenen',
+                                          CupertinoIcons.checkmark_alt,
+                                        ),
+                                        (
+                                          formatCompactCurrency(total),
+                                          'Toplam',
+                                          CupertinoIcons.house,
+                                        ),
+                                        (
+                                          '$paidCount/$totalNotes',
+                                          'Senet',
+                                          CupertinoIcons.doc_text,
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: _HeroFrostedMetricItem(
-                                      value: formatCompactCurrency(paid),
-                                      label: 'Ödenen',
-                                      icon: CupertinoIcons.checkmark_alt,
-                                      isDark: isDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: _HeroFrostedMetricItem(
-                                      value: formatCompactCurrency(total),
-                                      label: 'Toplam',
-                                      icon: CupertinoIcons.house,
-                                      isDark: isDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: _HeroFrostedMetricItem(
-                                      value: '$paidCount/$totalNotes',
-                                      label: 'Senet',
-                                      icon: CupertinoIcons.doc_text,
-                                      isDark: isDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: 8),
                                   CupertinoButton(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 4,
@@ -911,10 +906,73 @@ class _BuildingTopOverhangClipper extends CustomClipper<Path> {
   }
 }
 
+/// The four figures of the hero card on one line. Each column is as wide as its
+/// own content; when all of them don't fit, every icon goes together and then
+/// the whole row shrinks, so one label can never drop below the others.
+class _HeroMetricsRow extends StatelessWidget {
+  const _HeroMetricsRow({required this.items, required this.isDark});
+
+  final List<(String, String, IconData)> items;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final labels = TextPainter(
+        text: TextSpan(
+          text: items.map((item) => item.$2).join(),
+          style: DefaultTextStyle.of(context).style
+              .merge(_HeroFrostedMetricItem.labelStyle),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final labelsWidth = labels.width;
+      labels.dispose();
+      const gap = 8.0;
+      final showIcons =
+          labelsWidth + items.length * 18 + (items.length - 1) * gap <=
+          constraints.maxWidth;
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (index, item) in items.indexed)
+                Padding(
+                  padding: EdgeInsets.only(
+                    right: index == items.length - 1 ? 0 : gap,
+                  ),
+                  child: _HeroFrostedMetricItem(
+                    value: item.$1,
+                    label: item.$2,
+                    icon: showIcons ? item.$3 : null,
+                    isDark: isDark,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _HeroFrostedMetricItem extends StatelessWidget {
+  static const labelStyle = TextStyle(
+    fontSize: 10.5,
+    fontWeight: FontWeight.w500,
+  );
+
   final String value;
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final bool isDark;
 
   const _HeroFrostedMetricItem({
@@ -950,28 +1008,26 @@ class _HeroFrostedMetricItem extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 5),
-        Wrap(
-          spacing: 4,
-          runSpacing: 3,
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(4),
+            if (icon != null) ...[
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Icon(icon, size: 8.5, color: primaryColor),
               ),
-              child: Icon(icon, size: 8.5, color: primaryColor),
-            ),
+              const SizedBox(width: 4),
+            ],
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-                color: labelColor,
-              ),
+              style: labelStyle.copyWith(color: labelColor),
             ),
           ],
         ),

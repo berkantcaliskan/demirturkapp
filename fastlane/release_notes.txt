@@ -1,2 +1,3 @@
 • iPhone’da anlık bildirimler eklendi.
 • Satış danışmanınız otomatik atanır.
+• Ana ekran hizalaması düzeltildi.

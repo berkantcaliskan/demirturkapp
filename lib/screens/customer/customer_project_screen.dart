@@ -257,13 +257,15 @@ class CustomerProjectScreen extends StatelessWidget {
                 icon: CupertinoIcons.doc_text,
                 label: 'Sözleşme numarası',
                 value: customer.contractNo,
+                isLast: customer.address.trim().isEmpty,
               ),
-              _ProjectInfoRow(
-                icon: CupertinoIcons.location,
-                label: 'Adres',
-                value: customer.address,
-                isLast: true,
-              ),
+              if (customer.address.trim().isNotEmpty)
+                _ProjectInfoRow(
+                  icon: CupertinoIcons.location,
+                  label: 'Adres',
+                  value: customer.address,
+                  isLast: true,
+                ),
             ],
           ),
         ),
