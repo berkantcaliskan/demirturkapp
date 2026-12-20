@@ -10,6 +10,9 @@ class AppRelease {
 /// `pubspec.yaml` and the App Store text in `fastlane/release_notes.txt`,
 /// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
+  AppRelease('1.0.26', '20 Aralık 2026', [
+    'iPhone’da anlık bildirimler eklendi.',
+  ]),
   AppRelease('1.0.25', '19 Aralık 2026', [
     'Hesabım ekranı yenilendi.',
     'Adres için harita seçimi eklendi.',
