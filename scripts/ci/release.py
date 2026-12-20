@@ -72,6 +72,8 @@ def profile_metadata(profile, team, now):
         raise ValueError("Provisioning profile does not match the exact application bundle ID")
     if profile.get("ProvisionedDevices") or profile.get("ProvisionsAllDevices") or entitlements.get("get-task-allow"):
         raise ValueError("Use an App Store distribution profile, not development/ad-hoc/enterprise")
+    if entitlements.get("aps-environment") != "production":
+        raise ValueError("Provisioning profile has no push notifications; enable the capability and renew it")
     expires = profile["ExpirationDate"].replace(tzinfo=datetime.timezone.utc)
     if expires <= now:
         raise ValueError("Provisioning profile has expired")
@@ -81,7 +83,13 @@ def profile_metadata(profile, team, now):
     return {"uuid": profile_uuid, "name": profile["Name"]}
 
 
+def require_ios_push(config):
+    if not re.search(r"_iosAppId = '1:\d+:ios:[0-9a-f]+'", config) or not re.search(r"_iosApiKey = 'AIza[\w-]+'", config):
+        raise ValueError("Fill _iosAppId and _iosApiKey in lib/services/backend_config.dart")
+
+
 def ios_profile():
+    require_ios_push(Path("lib/services/backend_config.dart").read_text(encoding="utf-8"))
     temp = Path(os.environ["RUNNER_TEMP"])
     profile = plistlib.loads((temp / "profile.plist").read_bytes())
     team = os.environ["APPLE_TEAM_ID"]

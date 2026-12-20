@@ -35,6 +35,26 @@ Future<void> _initializeFirebaseApp() async {
   );
 }
 
+/// The platform names accepted by `register_push_device`.
+String pushPlatformName({
+  required bool isWeb,
+  required TargetPlatform platform,
+}) => isWeb ? 'web' : platform.name.toLowerCase();
+
+/// Apple delivers the APNs token shortly after launch, and FCM cannot create a
+/// device token before it arrives. Returns false when it does not come in time.
+Future<bool> waitForApnsToken(
+  Future<String?> Function() read, {
+  int attempts = 20,
+  Duration interval = const Duration(milliseconds: 500),
+}) async {
+  for (var attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0) await Future<void>.delayed(interval);
+    if (await read() != null) return true;
+  }
+  return false;
+}
+
 class PushNotificationService {
   PushNotificationService(this._client);
 
@@ -171,6 +191,13 @@ class PushNotificationService {
     );
     if (!_active || settings.authorizationStatus == AuthorizationStatus.denied)
       return false;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      // A late token still reaches the server through onTokenRefresh.
+      final ready = await waitForApnsToken(
+        FirebaseMessaging.instance.getAPNSToken,
+      );
+      if (!ready || !_active) return false;
+    }
     final config = FirebaseBackendConfig.fromEnvironment();
     final token = await FirebaseMessaging.instance.getToken(
       vapidKey: kIsWeb && config.webVapidKey.isNotEmpty
@@ -188,7 +215,10 @@ class PushNotificationService {
         'register_push_device',
         params: {
           'p_token': token,
-          'p_platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+          'p_platform': pushPlatformName(
+            isWeb: kIsWeb,
+            platform: defaultTargetPlatform,
+          ),
         },
       );
       return true;
@@ -232,11 +262,19 @@ class PushNotificationService {
   Future<void> unregisterCurrentToken() async {
     await dispose();
     if (!isConfigured) return;
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token != null) {
-      await _client.from('push_devices').delete().eq('token', token);
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await _client.from('push_devices').delete().eq('token', token);
+      }
+    } finally {
+      // Even if the server could not be reached, this phone must stop
+      // receiving the signed-out account's notifications.
+      try {
+        await FirebaseMessaging.instance.deleteToken();
+      } finally {
+        if (_mobile) await _local.cancelAll();
+      }
     }
-    await FirebaseMessaging.instance.deleteToken();
-    if (_mobile) await _local.cancelAll();
   }
 }
