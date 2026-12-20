@@ -25,6 +25,8 @@ const _shots = [
   ('light-06-taksitler', 1, 230.0),
   ('dark-01-baslangic', 0, 0.0),
   ('dark-02-odemelerim', 1, 0.0),
+  ('dark-03-iletisim', 2, 0.0),
+  ('dark-04-evim', 3, 0.0),
 ];
 
 void main() {
@@ -45,6 +47,7 @@ void main() {
 
   for (final (device, size, ratio) in [
     ('phone', const Size(440, 956), 3.0), // 6.9": 1320 x 2868
+    ('phone-medium', const Size(402, 874), 3.0), // 6.3": 1206 x 2622
     ('tablet', const Size(1032, 1376), 2.0), // 13": 2064 x 2752
   ]) {
     for (final (name, tab, scroll) in _shots) {
@@ -184,13 +187,16 @@ class _StatusBar extends StatelessWidget {
           if (!tablet)
             Positioned(
               top: 11,
-              left: 157,
-              child: Container(
-                width: 126,
-                height: 37,
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(19),
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  width: 126,
+                  height: 37,
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(19),
+                  ),
                 ),
               ),
             ),
