@@ -92,3 +92,34 @@ DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.promissory_notes WHERE crm_plan_id=current_setting('test.finance.plan')::uuid AND crm_archived)
  OR EXISTS(SELECT 1 FROM public.customer_finance_snapshots) THEN RAISE EXCEPTION 'Unlink did not preserve historical notes'; END IF;
 END $$;
+
+-- "Ödemenizi aldık": only when an existing CRM note turns paid, once.
+SET ROLE service_role;
+SELECT public.portal_crm_apply_finance('10000000-0000-0000-0000-000000000005',current_setting('audit.customer_one')::uuid,
+ ARRAY[current_setting('test.finance.plan')::uuid],NULL,
+ jsonb_set(current_setting('test.finance.snapshot')::jsonb,'{asOf}',to_jsonb(clock_timestamp())),true);
+RESET ROLE;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.notifications WHERE title='Ödemenizi aldık') THEN RAISE EXCEPTION 'Linking announced a payment'; END IF;
+END $$;
+SELECT set_config('test.finance.paid',jsonb_build_object(
+ 'schemaVersion',1,'currency','TRY','source','e-demirturk','asOf',clock_timestamp(),
+ 'contracts',jsonb_build_array(jsonb_build_object('sourceId',current_setting('test.finance.plan'),'totalCents',10000,'paidCents',10000,'remainingCents',0,
+  'notes',jsonb_build_array(jsonb_build_object('sourceId','1','number',1,'amountCents',10000,'paidCents',10000,'dueDate','2027-12-31','paidDate','2027-12-24')),
+  'payments','[]'::jsonb)))::text,false);
+SET ROLE service_role;
+SELECT public.portal_crm_apply_finance(NULL,current_setting('audit.customer_one')::uuid,ARRAY[current_setting('test.finance.plan')::uuid],
+ (SELECT version FROM public.crm_finance_links WHERE customer_id=current_setting('audit.customer_one')::uuid),current_setting('test.finance.paid')::jsonb,false);
+SELECT public.portal_crm_apply_finance(NULL,current_setting('audit.customer_one')::uuid,ARRAY[current_setting('test.finance.plan')::uuid],
+ (SELECT version FROM public.crm_finance_links WHERE customer_id=current_setting('audit.customer_one')::uuid),
+ jsonb_set(current_setting('test.finance.paid')::jsonb,'{asOf}',to_jsonb(clock_timestamp())),false);
+RESET ROLE;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM public.notifications WHERE title='Ödemenizi aldık' AND customer_id=current_setting('audit.customer_one')::uuid
+  AND body='31.12.2027 vadeli 1/1 numaralı senet ödemeniz alındı. Teşekkür ederiz.' AND type='approved')<>1
+ OR (SELECT count(*) FROM public.notifications WHERE title='Ödemenizi aldık')<>1 THEN RAISE EXCEPTION 'Payment received notice is missing or repeated'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.push_outbox WHERE title='Ödemenizi aldık') THEN RAISE EXCEPTION 'Payment notice was not queued for push'; END IF;
+END $$;
+SET ROLE service_role;
+SELECT public.portal_crm_apply_finance('10000000-0000-0000-0000-000000000005',current_setting('audit.customer_one')::uuid,ARRAY[]::uuid[],NULL,NULL,true);
+RESET ROLE;

@@ -411,7 +411,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _customerTabIndex = 0;
   int _adminTabIndex = 0;
 
@@ -424,10 +424,28 @@ class _MainShellState extends State<MainShell> {
   bool _customerContractPending = false;
   Object? _backendDataError;
   Map<String, dynamic>? _pendingPush;
+  DateTime? _lastForegroundRefresh;
+
+  /// Realtime can miss changes while the app sits in the background, so the
+  /// payment state is read again whenever the app comes back to the front.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_backendDataReady) return;
+    final now = DateTime.now();
+    final last = _lastForegroundRefresh;
+    if (last != null && now.difference(last) < const Duration(seconds: 15)) {
+      return;
+    }
+    _lastForegroundRefresh = now;
+    unawaited(_refreshNotifications());
+    unawaited(_refreshPortalNotes());
+    if (!widget.appState.currentRole.isStaff) unawaited(_refreshMyCustomer());
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _customerTabIndex = widget.initialCustomerTabIndex;
     if (widget.connectBackend &&
         BackendConfig.fromEnvironment().isConfigured &&
@@ -452,6 +470,7 @@ class _MainShellState extends State<MainShell> {
         _pushService!.start(
           onMessage: (payload) {
             unawaited(_refreshNotifications());
+            unawaited(_refreshPortalNotes());
           },
           onOpened: _openPushNotification,
         ),
@@ -910,6 +929,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_pushService?.dispose());
     unawaited(_notificationSubscription?.cancel());
     unawaited(_notesSubscription?.cancel());
