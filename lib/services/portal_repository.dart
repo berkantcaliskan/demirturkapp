@@ -645,7 +645,38 @@ class PortalRepository {
     void Function(List<Map<String, dynamic>>) onData,
   ) => watchMyNotifications().listen(onData);
 
-  Future<List<Map<String, dynamic>>> loadMyTickets() async => _allRows((start, end) => _client
+  Future<List<Map<String, dynamic>>> loadMyTickets() async {
+    final tickets = await _loadTicketRows();
+    // Advisors may open every general chat but cannot read other customers'
+    // records, so the server hands out just the names.
+    if (tickets.every((ticket) => ticket['customer'] != null)) return tickets;
+    final names = {
+      for (final row in await _optionalRows('inbox_customer_names'))
+        row['ticket_id']: row['customer_name'],
+    };
+    return [
+      for (final ticket in tickets)
+        ticket['customer'] == null && names[ticket['id']] != null
+            ? {...ticket, 'customer': {'full_name': names[ticket['id']]}}
+            : ticket,
+    ];
+  }
+
+  /// Names are an extra: chats must open even when they cannot be loaded.
+  Future<List<Map<String, dynamic>>> _optionalRows(
+    String function, [
+    Map<String, dynamic>? params,
+  ]) async {
+    try {
+      return List<Map<String, dynamic>>.from(
+        await _client.rpc(function, params: params),
+      );
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadTicketRows() async => _allRows((start, end) => _client
       .from('support_tickets')
       .select(
         '*, ticket_messages(*), customer:customers(full_name, contract_number)',
@@ -709,20 +740,38 @@ class PortalRepository {
         .eq('is_read', false);
   }
 
-  Future<List<Map<String, dynamic>>> loadTicketMessages(
-    String ticketId,
-  ) async => _allRows((start, end) => _client
-      .from('ticket_messages')
-      .select()
-      .eq('ticket_id', ticketId)
-      .order('created_at').order('id').range(start, end));
+  /// Oldest first, each with `sender_name` and `sender_is_staff` when known.
+  Future<List<Map<String, dynamic>>> loadTicketMessages(String ticketId) async {
+    final messages = await _allRows((start, end) => _client
+        .from('ticket_messages')
+        .select()
+        .eq('ticket_id', ticketId)
+        .order('created_at', ascending: true)
+        .order('id', ascending: true)
+        .range(start, end));
+    if (messages.isEmpty) return messages;
+    final senders = {
+      for (final row in await _optionalRows('ticket_senders', {
+        'p_ticket_id': ticketId,
+      }))
+        row['sender_id']: row,
+    };
+    return [
+      for (final message in messages)
+        {
+          ...message,
+          'sender_name': senders[message['sender_id']]?['sender_name'],
+          'sender_is_staff': senders[message['sender_id']]?['is_staff'],
+        },
+    ];
+  }
 
   Stream<List<Map<String, dynamic>>> watchTicketMessages(String ticketId) =>
       _client
           .from('ticket_messages')
           .stream(primaryKey: ['id'])
           .eq('ticket_id', ticketId)
-          .order('created_at')
+          .order('created_at', ascending: true)
           .asyncMap((_) => loadTicketMessages(ticketId));
 
   Future<void> sendTicketMessage({
