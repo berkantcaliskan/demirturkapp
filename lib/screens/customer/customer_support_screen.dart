@@ -1,18 +1,15 @@
 import '../../services/user_facing_error.dart';
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/app_models.dart';
 import '../../services/app_state.dart';
 import '../../services/portal_repository.dart';
-import '../../services/upload_policy.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../../widgets/company_links.dart';
+import '../chat/conversation_page.dart';
 
 class CustomerSupportScreen extends StatefulWidget {
   final AppState appState;
@@ -1068,29 +1065,14 @@ class _BackendSupportScreen extends StatefulWidget {
 
 class _BackendSupportScreenState extends State<_BackendSupportScreen> {
   List<Map<String, dynamic>> _tickets = const [];
-  List<Map<String, dynamic>> _messages = const [];
-  String? _activeTicketId;
-  String? _activeChannel;
   bool _loading = true;
-  bool _sending = false;
   Object? _loadError;
   bool _initialTicketOpened = false;
-  final _messageController = TextEditingController();
-  PlatformFile? _selectedAttachment;
-  Uint8List? _selectedAttachmentBytes;
-  StreamSubscription<List<Map<String, dynamic>>>? _messageSubscription;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadTickets());
-  }
-
-  @override
-  void dispose() {
-    unawaited(_messageSubscription?.cancel());
-    _messageController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadTickets() async {
@@ -1151,25 +1133,26 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
       final id =
           ticketId ??
           await widget.repository.getOrCreateCustomerTicket(channel);
-      await _messageSubscription?.cancel();
-      final messages = await widget.repository.loadTicketMessages(id);
       if (!mounted) return;
-      setState(() {
-        _activeTicketId = id;
-        _activeChannel = channel;
-        _messages = messages;
-        _loading = false;
-      });
-      _messageSubscription = widget.repository
-          .watchTicketMessages(id)
-          .listen(
-            (rows) {
-              if (mounted) setState(() => _messages = rows);
+      setState(() => _loading = false);
+      await Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => ConversationPage(
+            repository: widget.repository,
+            ticketId: id,
+            title: switch (channel) {
+              'advisor' => widget.appState.currentSalesAdvisor.firstName,
+              'finance' => 'Muhasebe',
+              _ => 'Şirket yetkilisi',
             },
-            onError: (Object error) {
-              if (mounted) setState(() => _loadError = error);
-            },
-          );
+            actionLabel: channel == 'general' ? 'Sohbeti bitir' : 'Sil',
+            onAction: (context) => channel == 'general'
+                ? _closeGeneralChat(id)
+                : _deleteConversation(context, id),
+          ),
+        ),
+      );
+      if (mounted) await _loadTickets();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -1179,110 +1162,12 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
     }
   }
 
-  Future<void> _sendMessage() async {
-    final id = _activeTicketId;
-    final body = _messageController.text.trim();
-    final file = _selectedAttachment;
-    if (id == null ||
-        (body.isEmpty && file == null) ||
-        (file != null && _selectedAttachmentBytes == null) ||
-        _sending) {
-      return;
-    }
-    setState(() => _sending = true);
-    String? uploadedPath;
-    try {
-      if (file != null) {
-        uploadedPath = await widget.repository.uploadTicketAttachment(
-          ticketId: id,
-          fileName: file.name,
-          bytes: _selectedAttachmentBytes!,
-          contentType: _attachmentContentType(file.name),
-        );
-      }
-      await widget.repository.sendTicketMessage(
-        ticketId: id,
-        body: body,
-        attachmentObjectPath: uploadedPath,
-      );
-      _messageController.clear();
-      if (mounted) {
-        setState(() {
-          _selectedAttachment = null;
-          _selectedAttachmentBytes = null;
-        });
-      }
-    } catch (error) {
-      if (uploadedPath != null) {
-        try {
-          await widget.repository.removeUnlinkedTicketAttachment(uploadedPath);
-        } catch (_) {}
-      }
-      if (mounted) _showError(error);
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
+  Future<bool> _closeGeneralChat(String id) async {
+    await widget.repository.closeGeneralTicket(id);
+    return true;
   }
 
-  Future<void> _pickMessageAttachment() async {
-    if (_sending) return;
-    try {
-      final file = await FilePicker.pickFile(type: FileType.any);
-      if (file == null) return;
-      final bytes = await UploadPolicy.readFile(file, UploadPolicy.attachmentBytes);
-      if (bytes.isEmpty) {
-        _showError(
-          'Dosya okunamadı. Daha küçük bir dosya seçip tekrar deneyin.',
-        );
-        return;
-      }
-      if (bytes.lengthInBytes > 104857600) {
-        _showError('Ek dosya 100 MB sınırını aşıyor.');
-        return;
-      }
-      setState(() {
-        _selectedAttachment = file;
-        _selectedAttachmentBytes = bytes;
-      });
-    } catch (error) {
-      if (mounted) _showError(error);
-    }
-  }
-
-  String _attachmentContentType(String fileName) {
-    final extension = fileName.split('.').last.toLowerCase();
-    return switch (extension) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'gif' => 'image/gif',
-      'webp' => 'image/webp',
-      'pdf' => 'application/pdf',
-      'doc' => 'application/msword',
-      'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'mp4' => 'video/mp4',
-      'mov' => 'video/quicktime',
-      'mp3' => 'audio/mpeg',
-      'm4a' => 'audio/mp4',
-      'txt' => 'text/plain',
-      _ => 'application/octet-stream',
-    };
-  }
-
-  Future<void> _closeGeneralChat() async {
-    final id = _activeTicketId;
-    if (id == null) return;
-    try {
-      await widget.repository.closeGeneralTicket(id);
-      await _leaveConversation();
-      await _loadTickets();
-    } catch (error) {
-      if (mounted) _showError(error);
-    }
-  }
-
-  Future<void> _deleteConversation(String channel) async {
-    final id = _activeTicketId;
-    if (id == null) return;
+  Future<bool> _deleteConversation(BuildContext context, String id) async {
     final confirmed = await showCupertinoDialog<bool>(
       context: context,
       builder: (context) => CupertinoAlertDialog(
@@ -1301,25 +1186,9 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    try {
-      await widget.repository.deleteMyTicket(id);
-      await _leaveConversation();
-      await _loadTickets();
-    } catch (error) {
-      if (mounted) _showError(error);
-    }
-  }
-
-  Future<void> _leaveConversation() async {
-    await _messageSubscription?.cancel();
-    if (mounted) {
-      setState(() {
-        _activeTicketId = null;
-        _activeChannel = null;
-        _messages = const [];
-      });
-    }
+    if (confirmed != true) return false;
+    await widget.repository.deleteMyTicket(id);
+    return true;
   }
 
   void _showError(Object error) {
@@ -1329,302 +1198,6 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppGlass.isDark(context);
-    final active = _tickets
-        .where((ticket) => ticket['id'] == _activeTicketId)
-        .firstOrNull;
-    if (_activeTicketId != null) {
-      final channel =
-          active?['channel']?.toString() ?? _activeChannel ?? 'general';
-      final title = switch (channel) {
-        'advisor' => widget.appState.currentSalesAdvisor.firstName,
-        'finance' => 'Muhasebe',
-        _ => 'Şirket yetkilisi',
-      };
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 94),
-        child: GlassCard(
-          borderRadius: 24,
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-                child: Row(
-                  children: [
-                    CupertinoButton(
-                      padding: const EdgeInsets.all(6),
-                      minimumSize: Size.zero,
-                      onPressed: _leaveConversation,
-                      child: Icon(
-                        CupertinoIcons.chevron_back,
-                        color: AppGlass.textPrimary(context),
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppGlass.textPrimary(context),
-                        ),
-                      ),
-                    ),
-                    if (channel == 'general')
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: Size.zero,
-                        onPressed: _closeGeneralChat,
-                        child: const Text(
-                          'Sohbeti bitir',
-                          style: TextStyle(
-                            color: Color(0xFFE11D48),
-                            fontSize: 12,
-                          ),
-                        ),
-                      )
-                    else
-                      CupertinoButton(
-                        padding: const EdgeInsets.all(6),
-                        minimumSize: Size.zero,
-                        onPressed: () => _deleteConversation(channel),
-                        child: const Icon(
-                          CupertinoIcons.trash,
-                          color: Color(0xFFE11D48),
-                          size: 18,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: AppGlass.dividerColor(context)),
-              Expanded(
-                child: _messages.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Mesajlaşmayı başlatın.',
-                          style: TextStyle(color: AppGlass.textMuted(context)),
-                        ),
-                      )
-                    : ListView.builder(
-                        reverse: false,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, index) {
-                          final message = _messages[index];
-                          final own =
-                              message['sender_id'] ==
-                              widget.repository.currentUserId;
-                          final bg = own
-                              ? (isDark
-                                    ? const Color(0xFFF5F3F0)
-                                    : const Color(0xFF1E293B))
-                              : AppGlass.subtleSurface(context);
-                          final fg = own
-                              ? (isDark
-                                    ? const Color(0xFF141312)
-                                    : Colors.white)
-                              : AppGlass.textPrimary(context);
-                          return Align(
-                            alignment: own
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.sizeOf(context).width * .74,
-                              ),
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                color: bg,
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if ((message['body']?.toString() ?? '')
-                                      .trim()
-                                      .isNotEmpty)
-                                    Text(
-                                      message['body'].toString(),
-                                      style: TextStyle(
-                                        color: fg,
-                                        fontSize: 13.5,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  if (message['attachment_object_path'] != null)
-                                    CupertinoButton(
-                                      padding: const EdgeInsets.only(top: 7),
-                                      minimumSize: Size.zero,
-                                      onPressed: () async {
-                                        try {
-                                          final url = await widget.repository
-                                              .getTicketAttachmentUrl(
-                                                message['attachment_object_path']
-                                                    .toString(),
-                                              );
-                                          await launchUrl(
-                                            url,
-                                            mode:
-                                                LaunchMode.externalApplication,
-                                          );
-                                        } catch (error) {
-                                          if (context.mounted) {
-                                            _showError(error);
-                                          }
-                                        }
-                                      },
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            CupertinoIcons.paperclip,
-                                            size: 14,
-                                            color: fg,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            'Eki aç',
-                                            style: TextStyle(
-                                              color: fg,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_selectedAttachment != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              CupertinoIcons.paperclip,
-                              color: Color(0xFFE11D48),
-                              size: 15,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                _selectedAttachment!.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: AppGlass.textSecondary(context),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                            CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size.zero,
-                              onPressed: _sending
-                                  ? null
-                                  : () => setState(() {
-                                      _selectedAttachment = null;
-                                      _selectedAttachmentBytes = null;
-                                    }),
-                              child: const Icon(
-                                CupertinoIcons.xmark_circle_fill,
-                                color: Color(0xFFA9A39A),
-                                size: 17,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Row(
-                      children: [
-                        CupertinoButton(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          onPressed: _sending ? null : _pickMessageAttachment,
-                          child: Icon(
-                            CupertinoIcons.paperclip,
-                            color: AppGlass.textSecondary(context),
-                            size: 21,
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: CupertinoTextField(
-                            controller: _messageController,
-                            placeholder: 'Mesajınızı yazın...',
-                            style: TextStyle(
-                              color: AppGlass.textPrimary(context),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppGlass.subtleSurface(context),
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            onSubmitted: (_) => _sendMessage(),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        CupertinoButton(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          onPressed: _sending ? null : _sendMessage,
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFFF5F3F0)
-                                  : const Color(0xFF1E293B),
-                              shape: BoxShape.circle,
-                            ),
-                            child: _sending
-                                ? const Padding(
-                                    padding: EdgeInsets.all(10),
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Icon(
-                                    CupertinoIcons.arrow_up,
-                                    color: isDark
-                                        ? const Color(0xFF141312)
-                                        : Colors.white,
-                                    size: 18,
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     final advisor = widget.appState.currentSalesAdvisor;
     Map<String, dynamic>? ticketFor(String channel) => _tickets
         .where(

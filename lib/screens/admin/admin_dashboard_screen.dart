@@ -2,7 +2,6 @@ import '../../services/user_facing_error.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/app_models.dart';
 import '../../services/app_state.dart';
@@ -13,6 +12,7 @@ import '../../widgets/crm_transfer_review_sheet.dart';
 import 'admin_support_inbox_screen.dart';
 import 'project_videos_sheet.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/file_viewer.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../customer/customer_support_screen.dart';
 
@@ -288,25 +288,13 @@ class AdminDashboardScreen extends StatelessWidget {
                             padding: EdgeInsets.zero,
                             minimumSize: Size.zero,
                             alignment: Alignment.centerLeft,
-                            onPressed: () async {
-                              try {
-                                final uri = await repository!
-                                    .getPaymentReceiptUrl(
-                                      note.receiptObjectPath!,
-                                    );
-                                await launchUrl(
-                                  uri,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              } catch (error) {
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(userFacingError(error, fallback: 'Dekont açılamadı. Tekrar deneyin.')),
-                                  ),
-                                );
-                              }
-                            },
+                            onPressed: () => openStoredFile(
+                              context,
+                              title: note.receiptFileName ?? 'Dekont',
+                              load: () => repository!.downloadPaymentReceipt(
+                                note.receiptObjectPath!,
+                              ),
+                            ),
                             child: Row(
                               children: [
                                 const Icon(
