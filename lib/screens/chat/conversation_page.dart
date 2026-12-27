@@ -282,8 +282,21 @@ class _ConversationPageState extends State<ConversationPage> {
       reverse: true,
       padding: const EdgeInsets.all(16),
       itemCount: _messages.length,
-      itemBuilder: (context, reversedIndex) =>
-          _entry(context, _messages.length - 1 - reversedIndex, now),
+      // A new message shifts every row; the keys keep each row, and the photo it
+      // has already loaded, with its own message.
+      findChildIndexCallback: (key) {
+        final index = _messages.indexWhere(
+          (message) => ValueKey<Object?>(message['id']) == key,
+        );
+        return index < 0 ? null : _messages.length - 1 - index;
+      },
+      itemBuilder: (context, reversedIndex) {
+        final index = _messages.length - 1 - reversedIndex;
+        return KeyedSubtree(
+          key: ValueKey<Object?>(_messages[index]['id']),
+          child: _entry(context, index, now),
+        );
+      },
     );
   }
 

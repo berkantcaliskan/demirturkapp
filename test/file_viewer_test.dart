@@ -27,6 +27,7 @@ class _FileRepository extends PortalRepository {
       );
 
   final opened = <String>[];
+  final incoming = StreamController<List<Map<String, dynamic>>>();
 
   @override
   String? get currentUserId => 'me';
@@ -51,7 +52,7 @@ class _FileRepository extends PortalRepository {
 
   @override
   Stream<List<Map<String, dynamic>>> watchTicketMessages(String id) =>
-      const Stream.empty();
+      incoming.stream;
 
   @override
   Future<StoredFile> downloadTicketAttachment(String path) async {
@@ -119,6 +120,20 @@ void main() {
     expect(find.text('Listeyi de ekledim'), findsOneWidget);
     expect(find.text('liste.xlsx'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
+    expect(repository.opened, hasLength(1));
+
+    // A new message must not make the photo load again.
+    repository.incoming.add([
+      ...await repository.loadTicketMessages('ticket'),
+      {
+        'id': '3',
+        'created_at': '2026-12-27T10:02:00',
+        'sender_id': 'me',
+        'body': 'Teşekkürler',
+      },
+    ]);
+    await _settle(tester);
+    expect(find.text('Teşekkürler'), findsOneWidget);
     expect(repository.opened, hasLength(1));
 
     await tester.tap(find.byType(Image));
