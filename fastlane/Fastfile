@@ -1,4 +1,6 @@
+require 'fileutils'
 require 'json'
+require 'tmpdir'
 
 def required(name)
   value = ENV.fetch(name, '').strip
@@ -12,23 +14,37 @@ def production?
   destination == 'production'
 end
 
+# "What's New" text, shared by both stores.
+def release_notes_text
+  notes = File.read(File.expand_path('release_notes.txt', __dir__), encoding: 'UTF-8').strip
+  UI.user_error!('fastlane/release_notes.txt is empty') if notes.empty?
+  notes
+end
+
 platform :android do
   desc 'Upload the signed bundle to production or internal testing'
   lane :publish do
-    upload_to_play_store(
-      package_name: 'com.sirket.senettakip.senet_takip',
-      json_key_data: required('PLAY_SERVICE_ACCOUNT_JSON'),
-      aab: File.expand_path('../build/app/outputs/bundle/release/app-release.aab', __dir__),
-      track: production? ? 'production' : 'internal',
-      release_status: 'completed',
-      changes_not_sent_for_review: false,
-      rescue_changes_not_sent_for_review: false,
-      skip_upload_apk: true,
-      skip_upload_metadata: true,
-      skip_upload_changelogs: true,
-      skip_upload_images: true,
-      skip_upload_screenshots: true
-    )
+    Dir.mktmpdir do |metadata|
+      # Only the release notes are sent; the store page itself is not changed.
+      changelogs = File.join(metadata, 'tr-TR', 'changelogs')
+      FileUtils.mkdir_p(changelogs)
+      File.write(File.join(changelogs, 'default.txt'), release_notes_text, encoding: 'UTF-8')
+      upload_to_play_store(
+        package_name: 'com.sirket.senettakip.senet_takip',
+        json_key_data: required('PLAY_SERVICE_ACCOUNT_JSON'),
+        aab: File.expand_path('../build/app/outputs/bundle/release/app-release.aab', __dir__),
+        track: production? ? 'production' : 'internal',
+        release_status: 'completed',
+        changes_not_sent_for_review: false,
+        rescue_changes_not_sent_for_review: false,
+        metadata_path: metadata,
+        skip_upload_apk: true,
+        skip_upload_metadata: true,
+        skip_upload_changelogs: false,
+        skip_upload_images: true,
+        skip_upload_screenshots: true
+      )
+    end
   end
 end
 
@@ -65,10 +81,7 @@ platform :ios do
     )
     ipa = Dir[File.expand_path('../build/ios/ipa/*.ipa', __dir__)].fetch(0)
     submit = production?
-    if submit
-      notes = File.read(File.expand_path('release_notes.txt', __dir__), encoding: 'UTF-8').strip
-      UI.user_error!('fastlane/release_notes.txt is empty') if notes.empty?
-    end
+    notes = release_notes_text if submit
     # Uploads the build and waits until Apple has processed it.
     upload_to_testflight(api_key: api_key, ipa: ipa, distribute_external: false)
     if submit

@@ -2,7 +2,6 @@ import '../../services/user_facing_error.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/app_models.dart';
 import '../../services/app_state.dart';
@@ -13,6 +12,7 @@ import '../../widgets/crm_transfer_review_sheet.dart';
 import 'admin_support_inbox_screen.dart';
 import 'project_videos_sheet.dart';
 import '../../widgets/app_select.dart';
+import '../../widgets/file_viewer.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../customer/customer_support_screen.dart';
 
@@ -288,25 +288,13 @@ class AdminDashboardScreen extends StatelessWidget {
                             padding: EdgeInsets.zero,
                             minimumSize: Size.zero,
                             alignment: Alignment.centerLeft,
-                            onPressed: () async {
-                              try {
-                                final uri = await repository!
-                                    .getPaymentReceiptUrl(
-                                      note.receiptObjectPath!,
-                                    );
-                                await launchUrl(
-                                  uri,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              } catch (error) {
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(userFacingError(error, fallback: 'Dekont açılamadı. Tekrar deneyin.')),
-                                  ),
-                                );
-                              }
-                            },
+                            onPressed: () => openStoredFile(
+                              context,
+                              title: note.receiptFileName ?? 'Dekont',
+                              load: () => repository!.downloadPaymentReceipt(
+                                note.receiptObjectPath!,
+                              ),
+                            ),
                             child: Row(
                               children: [
                                 const Icon(
@@ -649,9 +637,7 @@ class AdminDashboardScreen extends StatelessWidget {
     final notes = appState.allNotes.toList()
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-      children: [
+    final header = <Widget>[
         Text(
           'Tüm Müşteri Senetleri (${notes.length})',
           style: TextStyle(
@@ -662,7 +648,13 @@ class AdminDashboardScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        ...notes.map((note) {
+    ];
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      itemCount: header.length + notes.length,
+      itemBuilder: (context, index) {
+        if (index < header.length) return header[index];
+        final note = notes[index - header.length];
           final customer = appState.getCustomerById(note.customerId);
           return GlassCard(
             margin: const EdgeInsets.only(bottom: 10),
@@ -800,17 +792,14 @@ class AdminDashboardScreen extends StatelessWidget {
               ],
             ),
           );
-        }),
-      ],
+      },
     );
   }
 
   Widget _buildCustomersTab(BuildContext context, {bool processOnly = false}) {
     final visibleCustomers = [...appState.customers];
     visibleCustomers.sort((a, b) => a.name.compareTo(b.name));
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-      children: [
+    final header = <Widget>[
         Wrap(
           spacing: 12,
           runSpacing: 10,
@@ -878,7 +867,13 @@ class AdminDashboardScreen extends StatelessWidget {
             customers: visibleCustomers,
             onOpenCustomer: onPreviewCustomer,
           ),
-        ...visibleCustomers.map((c) {
+    ];
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      itemCount: header.length + visibleCustomers.length,
+      itemBuilder: (context, index) {
+        if (index < header.length) return header[index];
+        final c = visibleCustomers[index - header.length];
           final total = appState.getCustomerTotalAmount(c.id);
           final paid = appState.getCustomerPaidAmount(c.id);
           final remaining = appState.getCustomerRemainingAmount(c.id);
@@ -1048,8 +1043,7 @@ class AdminDashboardScreen extends StatelessWidget {
               ],
             ),
           );
-        }),
-      ],
+      },
     );
   }
 

@@ -412,6 +412,9 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  /// Height of the bottom bar without the safe area below it.
+  static const double _bottomBarHeight = 68;
+
   int _customerTabIndex = 0;
   int _adminTabIndex = 0;
 
@@ -965,47 +968,29 @@ class _MainShellState extends State<MainShell> {
               fit: StackFit.expand,
               children: [
                 // Keskin çizgi veya renk ayrımı olmadan, yukarıdan aşağıya doğru
-                // yumuşakça eriyen gradyan blur ve ~%10 hafif koyulaşma katmanı
+                // yumuşakça eriyen hafif koyulaşma katmanı (arkada içerik kaymaz)
                 Positioned.fill(
-                  child: ShaderMask(
-                    shaderCallback: (rect) {
-                      return const LinearGradient(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white,
-                          Color(0xB3FFFFFF),
-                          Colors.transparent,
-                        ],
-                        stops: [0.0, 0.58, 1.0],
-                      ).createShader(rect);
-                    },
-                    blendMode: BlendMode.dstIn,
-                    child: ClipRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: isDark
-                                  ? [
-                                      Colors.black.withValues(alpha: 0.28),
-                                      Colors.black.withValues(alpha: 0.10),
-                                      Colors.transparent,
-                                    ]
-                                  : [
-                                      const Color(0xFF0F172A)
-                                          .withValues(alpha: 0.09),
-                                      const Color(0xFF0F172A)
-                                          .withValues(alpha: 0.03),
-                                      Colors.transparent,
-                                    ],
-                              stops: const [0.0, 0.62, 1.0],
-                            ),
-                          ),
-                        ),
+                        colors: isDark
+                            ? [
+                                Colors.black.withValues(alpha: 0.28),
+                                Colors.black.withValues(alpha: 0.163),
+                                Colors.black.withValues(alpha: 0.078),
+                                Colors.black.withValues(alpha: 0),
+                              ]
+                            : [
+                                const Color(0xFF0F172A).withValues(alpha: 0.09),
+                                const Color(0xFF0F172A)
+                                    .withValues(alpha: 0.052),
+                                const Color(0xFF0F172A)
+                                    .withValues(alpha: 0.024),
+                                const Color(0xFF0F172A).withValues(alpha: 0),
+                              ],
+                        stops: const [0.0, 0.3, 0.58, 1.0],
                       ),
                     ),
                   ),
@@ -1187,14 +1172,14 @@ class _MainShellState extends State<MainShell> {
                           key: const ValueKey('customer-workspace'),
                           child: _buildCustomerBody(
                             bottomNavHeight:
-                                58 +
+                                _bottomBarHeight +
                                 (bottomNavSafeSpacing * 0.42).clamp(8.0, 16.0),
                           ),
                         )
                       : KeyedSubtree(
                           key: const ValueKey('admin-workspace'),
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 440),
+                            duration: const Duration(milliseconds: 240),
                             switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeInCubic,
                             transitionBuilder: _buildScreenTransition,
@@ -1330,8 +1315,8 @@ class _MainShellState extends State<MainShell> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 28.0, sigmaY: 28.0),
         child: Container(
-          height: 58 + bottomPad + textExtra,
-          padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad),
+          height: _bottomBarHeight + bottomPad + textExtra,
+          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
           decoration: BoxDecoration(
             color: isDark
                 ? const Color(0xFF141312).withValues(alpha: 0.48)
@@ -1521,7 +1506,7 @@ class _MainShellState extends State<MainShell> {
         : page;
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 460),
+      duration: const Duration(milliseconds: 240),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (currentChild, previousChildren) {
@@ -1534,8 +1519,8 @@ class _MainShellState extends State<MainShell> {
         final isIncoming = child.key == ValueKey<int>(_customerTabIndex);
         // Yeni sayfa aşağıdan yukarıya (bottom-to-top) kayarak gelir
         final beginOffset = isIncoming
-            ? const Offset(0.0, 0.14)
-            : const Offset(0.0, -0.04);
+            ? const Offset(0.0, 0.05)
+            : const Offset(0.0, -0.02);
 
         return SlideTransition(
           position: Tween<Offset>(

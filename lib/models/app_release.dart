@@ -7,9 +7,15 @@ class AppRelease {
 }
 
 /// Newest first; the first entry is this build. Tests keep it in step with
-/// `pubspec.yaml` and the App Store text in `fastlane/release_notes.txt`,
+/// `pubspec.yaml` and the text for both stores in `fastlane/release_notes.txt`,
 /// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
+  AppRelease('1.0.27', '27 Aralık 2026', [
+    'Uygulama daha akıcı hâle getirildi.',
+    'Sohbetler tam sayfa açılır.',
+    'Fotoğraf ve PDF uygulamada açılır.',
+    'Ödeme bilgileri sayfası eklendi.',
+  ]),
   AppRelease('1.0.26', '20 Aralık 2026', [
     'iPhone’da anlık bildirimler eklendi.',
     'Satış danışmanınız otomatik atanır.',

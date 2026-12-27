@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
@@ -20,21 +21,53 @@ class WebsiteBlurredBackground extends StatefulWidget {
 }
 
 class _WebsiteBlurredBackgroundState extends State<WebsiteBlurredBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+    with WidgetsBindingObserver {
+  // The colors drift about two pixels per step, so eight steps a second look
+  // the same as a repaint on every frame and leave the frames to the app.
+  static const _step = Duration(milliseconds: 125);
+  static const _loop = Duration(seconds: 22);
+
+  final ValueNotifier<double> _progress = ValueNotifier(0);
+  Timer? _timer;
+  bool _visible = true;
+  bool _still = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 22),
-    )..repeat();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _updateTimer();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _visible = state == AppLifecycleState.resumed;
+    _updateTimer();
+  }
+
+  void _updateTimer() {
+    if (!_visible || _still) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(_step, (_) {
+      _progress.value =
+          (_progress.value + _step.inMilliseconds / _loop.inMilliseconds) % 1.0;
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _progress.dispose();
     super.dispose();
   }
 
@@ -47,11 +80,11 @@ class _WebsiteBlurredBackgroundState extends State<WebsiteBlurredBackground>
       children: [
         RepaintBoundary(
           child: AnimatedBuilder(
-            animation: _controller,
+            animation: _progress,
             builder: (context, _) {
               return CustomPaint(
                 painter: _BottomFloatingPastelPainter(
-                  progress: _controller.value,
+                  progress: _progress.value,
                   isDark: isDark,
                 ),
                 size: Size.infinite,
@@ -59,7 +92,7 @@ class _WebsiteBlurredBackgroundState extends State<WebsiteBlurredBackground>
             },
           ),
         ),
-        widget.child,
+        RepaintBoundary(child: widget.child),
       ],
     );
   }
@@ -286,7 +319,6 @@ class GlassCard extends StatelessWidget {
   final double borderRadius;
   final GlassCardTone tone;
   final Color? customBorderColor;
-  final double blurSigma;
 
   const GlassCard({
     super.key,
@@ -296,7 +328,6 @@ class GlassCard extends StatelessWidget {
     this.borderRadius = 24.0,
     this.tone = GlassCardTone.standard,
     this.customBorderColor,
-    this.blurSigma = 16.0,
   });
 
   @override
@@ -364,21 +395,20 @@ class GlassCard extends StatelessWidget {
       padding: margin ?? EdgeInsets.zero,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: cardGradient == null ? bgColor : null,
-              gradient: cardGradient,
-              borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(
-                color: borderColor,
-                width: 0.7,
-              ),
+        // No backdrop blur here: only the soft page background lies behind a
+        // card, and one blur per card made long lists drop frames.
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: cardGradient == null ? bgColor : null,
+            gradient: cardGradient,
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(
+              color: borderColor,
+              width: 0.7,
             ),
-            child: Material(type: MaterialType.transparency, child: child),
           ),
+          child: Material(type: MaterialType.transparency, child: child),
         ),
       ),
     );
@@ -504,26 +534,24 @@ class IosGlassSheet extends StatelessWidget {
     final isDark = AppGlass.isDark(context);
     final sheetContent = ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF1F1D1B).withValues(alpha: 0.94)
-                : Colors.white.withValues(alpha: 0.90),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border(
-              top: BorderSide(
-                color: isDark
-                    ? const Color(0xFFFFF8F0).withValues(alpha: 0.10)
-                    : const Color(0xFF0F172A).withValues(alpha: 0.08),
-                width: 0.8,
-              ),
+      // The popup route already blurs the page behind the sheet.
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF1F1D1B).withValues(alpha: 0.96)
+              : Colors.white.withValues(alpha: 0.94),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border(
+            top: BorderSide(
+              color: isDark
+                  ? const Color(0xFFFFF8F0).withValues(alpha: 0.10)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.08),
+              width: 0.8,
             ),
           ),
-          child: child,
         ),
+        child: child,
       ),
     );
 

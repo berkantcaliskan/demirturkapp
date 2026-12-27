@@ -1,4 +1,5 @@
 import datetime
+from pathlib import Path
 import unittest
 
 from release import IOS_BUNDLE, missing_credentials, profile_metadata, require_ios_push, version_metadata
@@ -33,6 +34,14 @@ class ReleaseMetadataTest(unittest.TestCase):
 
     def test_whitespace_credentials_are_missing(self):
         self.assertEqual(missing_credentials(('A', 'B', 'C'), {'A': 'secret', 'B': ' '}), ['B', 'C'])
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def test_notes_fit_google_play(self):
+        path = Path(__file__).resolve().parents[2] / 'fastlane' / 'release_notes.txt'
+        notes = path.read_text(encoding='utf-8').strip()
+        self.assertTrue(notes)
+        self.assertLessEqual(len(notes), 500, 'Google Play allows at most 500 characters')
 
 
 class SigningProfileTest(unittest.TestCase):

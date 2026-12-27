@@ -1,3 +1,4 @@
-• iPhone’da anlık bildirimler eklendi.
-• Satış danışmanınız otomatik atanır.
-• Ana ekran hizalaması düzeltildi.
+• Uygulama daha akıcı hâle getirildi.
+• Sohbetler tam sayfa açılır.
+• Fotoğraf ve PDF uygulamada açılır.
+• Ödeme bilgileri sayfası eklendi.

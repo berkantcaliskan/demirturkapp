@@ -158,43 +158,48 @@ class CustomerNotesScreen extends StatelessWidget {
           repository: readOnly ? null : repository,
         ),
 
-        // 2. Ödeme Bilgileri (Kuruma) Kartı — Şimdilik tıklandığında açılmaz
-        GlassCard(
-          borderRadius: 20,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppGlass.subtleSurface(context),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  CupertinoIcons.building_2_fill,
-                  size: 16,
-                  color: AppGlass.textPrimary(context),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  'Ödeme bilgileri',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
+        // 2. Şirketin banka ve IBAN bilgileri
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: Size.zero,
+          onPressed: () => showIbanSheet(context, appState),
+          child: GlassCard(
+            borderRadius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppGlass.subtleSurface(context),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    CupertinoIcons.building_2_fill,
+                    size: 16,
                     color: AppGlass.textPrimary(context),
                   ),
                 ),
-              ),
-              Icon(
-                CupertinoIcons.chevron_forward,
-                size: 14,
-                color: AppGlass.textSecondary(context),
-              ),
-            ],
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    'Ödeme bilgileri',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                      color: AppGlass.textPrimary(context),
+                    ),
+                  ),
+                ),
+                Icon(
+                  CupertinoIcons.chevron_forward,
+                  size: 14,
+                  color: AppGlass.textSecondary(context),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
