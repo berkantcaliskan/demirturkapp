@@ -65,6 +65,9 @@ class _CustomerInstallmentListState extends State<CustomerInstallmentList> {
                           widget.customer.projectImageAsset,
                           width: 44,
                           height: 48,
+                          cacheHeight:
+                              (48 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                           fit: BoxFit.cover,
                         ),
                       ),
