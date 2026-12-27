@@ -500,6 +500,7 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const double topOverhang = 24.0;
+    final cardColor = isDark ? const Color(0xFF211F1D) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF1E293B);
     final subTextColor = isDark
         ? Colors.white.withValues(alpha: 0.72)
@@ -507,36 +508,32 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
 
     // Sol kenarda blurlu ve yumuşak geçiş sağlayan alt görsel katmanı
     Widget buildSoftBlurredTransitionImage() {
-      return ShaderMask(
-        shaderCallback: (rect) {
-          return const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
+      // The card color fades out over the photo instead of masking the photo,
+      // and a tiny decoded copy stands in for a live blur: both look the same
+      // and cost nothing while scrolling.
+      return DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
             colors: [
-              Color(0x00FFFFFF),
-              Color(0x00FFFFFF),
-              Color(0x59FFFFFF),
-              Color(0xD9FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
+              for (final alpha in const [1.0, 1.0, 0.65, 0.15, 0.0, 0.0])
+                cardColor.withValues(alpha: alpha),
             ],
-            stops: [0.00, 0.34, 0.41, 0.48, 0.55, 1.00],
-          ).createShader(rect);
-        },
-        blendMode: BlendMode.dstIn,
+            stops: const [0.00, 0.34, 0.41, 0.48, 0.55, 1.00],
+          ),
+        ),
         child: Align(
           alignment: Alignment.centerRight,
           child: FractionallySizedBox(
             widthFactor: 0.68,
             heightFactor: 1.0,
             child: ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: Image.asset(
-                  customer.projectHeroImageAsset,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                ),
+              child: Image.asset(
+                customer.projectHeroImageAsset,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                cacheWidth: 24,
+                filterQuality: FilterQuality.high,
               ),
             ),
           ),
@@ -590,7 +587,7 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(26),
             child: Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF211F1D) : Colors.white,
+                color: cardColor,
                 borderRadius: BorderRadius.circular(26),
               ),
               child: Stack(
@@ -692,11 +689,7 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
                         const SizedBox(height: 12),
 
                         // Alt Metrik Barı (Sağa doğru hafif saydamlaşan, okunaklı beyaz/buzlu cam bar)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
-                            child: Container(
+                        Container(
                               padding: const EdgeInsets.fromLTRB(
                                 14,
                                 12,
@@ -710,19 +703,19 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
                                   colors: isDark
                                       ? [
                                           const Color(0xFF211F1D)
+                                              .withValues(alpha: 0.94),
+                                          const Color(0xFF211F1D)
                                               .withValues(alpha: 0.90),
                                           const Color(0xFF211F1D)
-                                              .withValues(alpha: 0.80),
+                                              .withValues(alpha: 0.84),
                                           const Color(0xFF211F1D)
-                                              .withValues(alpha: 0.66),
-                                          const Color(0xFF211F1D)
-                                              .withValues(alpha: 0.52),
+                                              .withValues(alpha: 0.78),
                                         ]
                                       : [
-                                          Colors.white.withValues(alpha: 0.95),
+                                          Colors.white.withValues(alpha: 0.97),
+                                          Colors.white.withValues(alpha: 0.94),
                                           Colors.white.withValues(alpha: 0.89),
-                                          Colors.white.withValues(alpha: 0.76),
-                                          Colors.white.withValues(alpha: 0.64),
+                                          Colors.white.withValues(alpha: 0.84),
                                         ],
                                   stops: const [0.0, 0.36, 0.68, 1.0],
                                 ),
@@ -783,8 +776,6 @@ class _PurchasedHouseHeroCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                          ),
-                        ),
                       ],
                     ),
                   ),

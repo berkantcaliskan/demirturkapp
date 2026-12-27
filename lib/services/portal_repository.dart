@@ -528,7 +528,7 @@ class PortalRepository {
       .from('bank_accounts')
       .select()
       .eq('is_active', true)
-      .order('sort_order');
+      .order('sort_order', ascending: true);
 
   Future<void> reviewPaymentSubmission({
     required String noteId,
