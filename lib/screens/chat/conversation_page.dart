@@ -521,7 +521,7 @@ class _ConversationPageState extends State<ConversationPage> {
                 minimumSize: Size.zero,
                 onPressed: _sending ? null : _send,
                 child: const Icon(
-                  CupertinoIcons.arrow_up_circle_fill,
+                  CupertinoIcons.chevron_right_circle_fill,
                   color: Color(0xFFE11D48),
                   size: 36,
                   semanticLabel: 'Gönder',
