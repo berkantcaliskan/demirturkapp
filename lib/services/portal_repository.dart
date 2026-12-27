@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/project_video.dart';
+import 'stored_file.dart';
 import 'upload_policy.dart';
 
 /// Server backed operations for the customer/admin portal.
@@ -487,7 +488,31 @@ class PortalRepository {
     }
   }
 
-  Future<Uri> getContractDocumentUrl(
+  /// Recently shown files, so scrolling a chat does not fetch them again.
+  final _files = <String, Future<StoredFile>>{};
+
+  /// Files are fetched with the session and shown in the app. Never hand a
+  /// Storage link to a browser: it would reveal the server address.
+  Future<StoredFile> _downloadFile(String bucket, String path, {String? name}) {
+    final key = '$bucket/$path';
+    final file = _files.remove(key) ?? _client.storage
+        .from(bucket)
+        .download(path)
+        .then((bytes) => StoredFile(
+              name: name ?? StoredFile.displayName(path),
+              bytes: bytes,
+            ));
+    _files[key] = file;
+    while (_files.length > 12) {
+      _files.remove(_files.keys.first);
+    }
+    file.then<void>((_) {}, onError: (Object _) {
+      _files.remove(key);
+    });
+    return file;
+  }
+
+  Future<StoredFile> downloadContractDocument(
     String customerId, {
     bool pending = false,
   }) async {
@@ -502,10 +527,7 @@ class PortalRepository {
     if (path == null || path.isEmpty) {
       throw const FormatException('Sözleşme dosyası bulunamadı.');
     }
-    final url = await _client.storage
-        .from('customer-contracts')
-        .createSignedUrl(path, 600);
-    return Uri.parse(url);
+    return _downloadFile('customer-contracts', path);
   }
 
   Future<List<Map<String, dynamic>>> loadMyNotes() => _allRows((start, end) => _client
@@ -645,7 +667,38 @@ class PortalRepository {
     void Function(List<Map<String, dynamic>>) onData,
   ) => watchMyNotifications().listen(onData);
 
-  Future<List<Map<String, dynamic>>> loadMyTickets() async => _allRows((start, end) => _client
+  Future<List<Map<String, dynamic>>> loadMyTickets() async {
+    final tickets = await _loadTicketRows();
+    // Advisors may open every general chat but cannot read other customers'
+    // records, so the server hands out just the names.
+    if (tickets.every((ticket) => ticket['customer'] != null)) return tickets;
+    final names = {
+      for (final row in await _optionalRows('inbox_customer_names'))
+        row['ticket_id']: row['customer_name'],
+    };
+    return [
+      for (final ticket in tickets)
+        ticket['customer'] == null && names[ticket['id']] != null
+            ? {...ticket, 'customer': {'full_name': names[ticket['id']]}}
+            : ticket,
+    ];
+  }
+
+  /// Names are an extra: chats must open even when they cannot be loaded.
+  Future<List<Map<String, dynamic>>> _optionalRows(
+    String function, [
+    Map<String, dynamic>? params,
+  ]) async {
+    try {
+      return List<Map<String, dynamic>>.from(
+        await _client.rpc(function, params: params),
+      );
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _loadTicketRows() async => _allRows((start, end) => _client
       .from('support_tickets')
       .select(
         '*, ticket_messages(*), customer:customers(full_name, contract_number)',
@@ -709,20 +762,38 @@ class PortalRepository {
         .eq('is_read', false);
   }
 
-  Future<List<Map<String, dynamic>>> loadTicketMessages(
-    String ticketId,
-  ) async => _allRows((start, end) => _client
-      .from('ticket_messages')
-      .select()
-      .eq('ticket_id', ticketId)
-      .order('created_at').order('id').range(start, end));
+  /// Oldest first, each with `sender_name` and `sender_is_staff` when known.
+  Future<List<Map<String, dynamic>>> loadTicketMessages(String ticketId) async {
+    final messages = await _allRows((start, end) => _client
+        .from('ticket_messages')
+        .select()
+        .eq('ticket_id', ticketId)
+        .order('created_at', ascending: true)
+        .order('id', ascending: true)
+        .range(start, end));
+    if (messages.isEmpty) return messages;
+    final senders = {
+      for (final row in await _optionalRows('ticket_senders', {
+        'p_ticket_id': ticketId,
+      }))
+        row['sender_id']: row,
+    };
+    return [
+      for (final message in messages)
+        {
+          ...message,
+          'sender_name': senders[message['sender_id']]?['sender_name'],
+          'sender_is_staff': senders[message['sender_id']]?['is_staff'],
+        },
+    ];
+  }
 
   Stream<List<Map<String, dynamic>>> watchTicketMessages(String ticketId) =>
       _client
           .from('ticket_messages')
           .stream(primaryKey: ['id'])
           .eq('ticket_id', ticketId)
-          .order('created_at')
+          .order('created_at', ascending: true)
           .asyncMap((_) => loadTicketMessages(ticketId));
 
   Future<void> sendTicketMessage({
@@ -767,11 +838,8 @@ class PortalRepository {
     return objectPath;
   }
 
-  Future<Uri> getTicketAttachmentUrl(String objectPath) async => Uri.parse(
-    await _client.storage
-        .from('message-attachments')
-        .createSignedUrl(objectPath, 600),
-  );
+  Future<StoredFile> downloadTicketAttachment(String objectPath) =>
+      _downloadFile('message-attachments', objectPath);
 
   Future<void> removeUnlinkedTicketAttachment(String objectPath) async {
     await _client.storage.from('message-attachments').remove([objectPath]);
@@ -820,11 +888,8 @@ class PortalRepository {
     await _client.storage.from('payment-receipts').remove([objectPath]);
   }
 
-  Future<Uri> getPaymentReceiptUrl(String objectPath) async => Uri.parse(
-    await _client.storage
-        .from('payment-receipts')
-        .createSignedUrl(objectPath, 600),
-  );
+  Future<StoredFile> downloadPaymentReceipt(String objectPath) =>
+      _downloadFile('payment-receipts', objectPath);
 
   Future<void> submitPaymentReceipt({
     required String noteId,
