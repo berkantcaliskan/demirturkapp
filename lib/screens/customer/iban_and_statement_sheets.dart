@@ -1,4 +1,5 @@
 import '../../services/user_facing_error.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -199,23 +200,24 @@ void showIbanSheet(BuildContext context, AppState appState) {
                                   ),
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppGlass.subtleSurface(ctx),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  bank.branchName,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: textSecondary,
+                              if (bank.branchName.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppGlass.subtleSurface(ctx),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    bank.branchName,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -604,7 +606,10 @@ void showUploadReceiptSheet(
                                 );
                                 if (files.isEmpty || !context.mounted) return;
                                 final file = files.first;
-                                final bytes = await UploadPolicy.readFile(file, UploadPolicy.receiptBytes);
+                                final bytes = await UploadPolicy.readFile(
+                                  file,
+                                  UploadPolicy.receiptBytes,
+                                );
                                 if (!context.mounted) return;
                                 if (bytes.length > 10 * 1024 * 1024) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -624,7 +629,12 @@ void showUploadReceiptSheet(
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(userFacingError(error, fallback: 'Dosya açılamadı. Tekrar deneyin.')),
+                                      content: Text(
+                                        userFacingError(
+                                          error,
+                                          fallback: 'Dosya açılamadı. Tekrar deneyin.',
+                                        ),
+                                      ),
                                     ),
                                   );
                                 }
@@ -732,7 +742,10 @@ void showUploadReceiptSheet(
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      userFacingError(error, fallback: 'Dekont gönderilemedi. Tekrar deneyin.'),
+                                      userFacingError(
+                                        error,
+                                        fallback: 'Dekont gönderilemedi. Tekrar deneyin.',
+                                      ),
                                     ),
                                   ),
                                 );
@@ -1149,7 +1162,12 @@ Future<void> showNotificationsSheet(
         await repository.loadMyNotifications(),
       );
     } catch (error) {
-      debugPrint(userFacingError(error, fallback: 'Could not refresh inbox. Tekrar deneyin.'));
+      debugPrint(
+        userFacingError(
+          error,
+          fallback: 'Could not refresh inbox. Tekrar deneyin.',
+        ),
+      );
     }
   } else {
     appState.markAllNotificationsRead();

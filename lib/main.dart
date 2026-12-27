@@ -1316,7 +1316,8 @@ class _MainShellState extends State<MainShell> {
         filter: ImageFilter.blur(sigmaX: 28.0, sigmaY: 28.0),
         child: Container(
           height: _bottomBarHeight + bottomPad + textExtra,
-          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+          // The same space above and below the 52 px indicator.
+          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad + 4),
           decoration: BoxDecoration(
             color: isDark
                 ? const Color(0xFF141312).withValues(alpha: 0.48)
@@ -1339,6 +1340,7 @@ class _MainShellState extends State<MainShell> {
                     widthFactor: 1.0 / items.length,
                     heightFactor: 1.0,
                     child: Container(
+                      key: const ValueKey('nav-indicator'),
                       decoration: BoxDecoration(
                         color: isDark
                             ? const Color(0xFFF5F3F0).withValues(alpha: .9)
@@ -1349,79 +1351,83 @@ class _MainShellState extends State<MainShell> {
                   ),
                 ),
               ),
-              Row(
-                children: List.generate(items.length, (idx) {
-                  final item = items[idx];
-                  final isSelected = idx == activeIndex;
-                  final activeFg = isDark
-                      ? const Color(0xFF121110)
-                      : Colors.white;
-                  final inactiveFg = isDark
-                      ? const Color(0xFF9C958C)
-                      : const Color(0xFF64748B);
+              // Fills the bar, so icon and label sit in the middle of the indicator.
+              Positioned.fill(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: List.generate(items.length, (idx) {
+                    final item = items[idx];
+                    final isSelected = idx == activeIndex;
+                    final activeFg = isDark
+                        ? const Color(0xFF121110)
+                        : Colors.white;
+                    final inactiveFg = isDark
+                        ? const Color(0xFF9C958C)
+                        : const Color(0xFF64748B);
 
-                  return Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (isCustomer) {
-                          _switchCustomerTab(idx);
-                        } else {
-                          _switchAdminTab(idx);
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Icon(
-                                  isSelected ? item.activeIcon : item.icon,
-                                  size: 20,
-                                  color: isSelected ? activeFg : inactiveFg,
-                                ),
-                                if (item.badgeCount > 0)
-                                  Positioned(
-                                    right: -6,
-                                    top: -3,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFE11D48),
-                                        shape: BoxShape.circle,
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (isCustomer) {
+                            _switchCustomerTab(idx);
+                          } else {
+                            _switchAdminTab(idx);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(
+                                    isSelected ? item.activeIcon : item.icon,
+                                    size: 20,
+                                    color: isSelected ? activeFg : inactiveFg,
+                                  ),
+                                  if (item.badgeCount > 0)
+                                    Positioned(
+                                      right: -6,
+                                      top: -3,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFE11D48),
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
                                     ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    letterSpacing: -0.2,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected ? activeFg : inactiveFg,
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  letterSpacing: -0.2,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isSelected ? activeFg : inactiveFg,
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  }),
+                ),
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,9 +9,9 @@ import 'fixtures/mehmet_customer.dart';
 
 void main() {
   setUpAll(
-    () => (FontLoader('Inter')
-          ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf')))
-        .load(),
+    () => (FontLoader(
+      'Inter',
+    )..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'))).load(),
   );
 
   Future<void> show(WidgetTester tester, {int tab = 0}) async {
@@ -39,6 +40,23 @@ void main() {
       await show(tester, tab: tab);
       expect(find.byType(BackdropFilter), findsOneWidget, reason: 'tab $tab');
       expect(find.byType(ImageFiltered), findsNothing, reason: 'tab $tab');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('Icon and label are centred in the selected tab', (tester) async {
+    for (final scale in [1.0, 1.5]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show(tester);
+      final box = tester.getRect(find.byKey(const ValueKey('nav-indicator')));
+      final bar = tester.getRect(find.byType(BackdropFilter));
+      final icon = tester.getRect(find.byIcon(CupertinoIcons.house_fill));
+      final label = tester.getRect(find.text('Başlangıç').last);
+      expect(icon.top - box.top, closeTo(box.bottom - label.bottom, 1));
+      expect(icon.top, greaterThan(box.top));
+      expect(box.top - bar.top, closeTo(bar.bottom - box.bottom, 1));
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     }
   });
