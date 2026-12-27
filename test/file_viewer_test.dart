@@ -142,7 +142,12 @@ void main() {
     );
     await tester.pumpWidget(viewer('sozlesme.pdf'));
     await _settle(tester);
-    expect(find.bySemanticsLabel('Sayfa 1'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.semanticLabel == 'Sayfa 1',
+      ),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(viewer('plan.docx'));
     await _settle(tester);

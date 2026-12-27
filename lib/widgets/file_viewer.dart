@@ -228,6 +228,14 @@ class _FileViewerPageState extends State<FileViewerPage> {
                     _pages[index],
                     fit: BoxFit.fitWidth,
                     gaplessPlayback: true,
+                    // An A4 sheet holds the place until the page is decoded, so
+                    // the list does not jump.
+                    frameBuilder: (_, child, frame, _) => frame == null
+                        ? const AspectRatio(
+                            aspectRatio: 1 / 1.414,
+                            child: ColoredBox(color: Colors.white),
+                          )
+                        : child,
                     semanticLabel: 'Sayfa ${index + 1}',
                   ),
           ),
@@ -411,9 +419,7 @@ class _FileAttachmentPreviewState extends State<FileAttachmentPreview> {
               ? CupertinoIcons.doc_text_fill
               : CupertinoIcons.doc_fill,
           size: 22,
-          color: _kind == StoredFileKind.pdf
-              ? const Color(0xFFE11D48)
-              : widget.foreground,
+          color: widget.foreground,
         ),
         const SizedBox(width: 9),
         Expanded(
