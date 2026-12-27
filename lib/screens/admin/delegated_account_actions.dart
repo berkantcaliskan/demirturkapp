@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/portal_repository.dart';
+import '../../widgets/file_viewer.dart';
 import '../chat/conversation_page.dart';
 
 class DelegatedConversationsScreen extends StatefulWidget {
@@ -110,18 +110,11 @@ class _DelegatedPaymentsScreenState extends State<DelegatedPaymentsScreen> {
       .loadPendingPaymentReviews();
   bool _reviewing = false;
 
-  Future<void> _openReceipt(String path) async {
-    try {
-      final url = await widget.repository.getPaymentReceiptUrl(path);
-      if (!mounted) return;
-      if (!await launchUrl(url, mode: LaunchMode.externalApplication))
-        throw StateError('No receipt viewer');
-    } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Dekont açılamadı.')));
-    }
-  }
+  Future<void> _openReceipt(String path) => openStoredFile(
+    context,
+    title: 'Dekont',
+    load: () => widget.repository.downloadPaymentReceipt(path),
+  );
 
   Future<void> _review(String submissionId) async {
     if (_reviewing) return;

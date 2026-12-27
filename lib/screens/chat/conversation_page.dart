@@ -4,11 +4,12 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/portal_repository.dart';
+import '../../services/stored_file.dart';
 import '../../services/upload_policy.dart';
 import '../../services/user_facing_error.dart';
+import '../../widgets/file_viewer.dart';
 import '../../widgets/website_blurred_background.dart';
 import 'chat_timeline.dart';
 
@@ -126,7 +127,7 @@ class _ConversationPageState extends State<ConversationPage> {
             ticketId: widget.ticketId,
             fileName: file.name,
             bytes: bytes,
-            contentType: _contentType(file.name),
+            contentType: StoredFile.contentTypeOf(file.name),
           );
         }
         await widget.repository.sendTicketMessage(
@@ -168,15 +169,6 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
-  Future<void> _openAttachment(String path) async {
-    try {
-      final url = await widget.repository.getTicketAttachmentUrl(path);
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } catch (error) {
-      _showError(error, 'Dosya açılamadı. Tekrar deneyin.');
-    }
-  }
-
   Future<void> _runAction() async {
     final navigator = Navigator.of(context);
     try {
@@ -185,23 +177,6 @@ class _ConversationPageState extends State<ConversationPage> {
       _showError(error, 'İşlem tamamlanamadı. Tekrar deneyin.');
     }
   }
-
-  static String _contentType(String fileName) =>
-      switch (fileName.split('.').last.toLowerCase()) {
-        'jpg' || 'jpeg' => 'image/jpeg',
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        'pdf' => 'application/pdf',
-        'doc' => 'application/msword',
-        'docx' =>
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'mp4' => 'video/mp4',
-        'mov' => 'video/quicktime',
-        'mp3' => 'audio/mpeg',
-        'm4a' => 'audio/mp4',
-        'txt' => 'text/plain',
-        _ => 'application/octet-stream',
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -337,8 +312,10 @@ class _ConversationPageState extends State<ConversationPage> {
       bubble = isDark ? const Color(0xFF292725) : Colors.white;
       foreground = AppGlass.textPrimary(context);
     }
-    final body = message['body']?.toString().trim() ?? '';
     final attachment = message['attachment_object_path']?.toString();
+    final text = message['body']?.toString().trim() ?? '';
+    // The server needs a text, so a file sent alone carries this one.
+    final body = attachment != null && text == 'Dosya eklendi' ? '' : text;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -406,28 +383,16 @@ class _ConversationPageState extends State<ConversationPage> {
                           ),
                         ),
                       if (attachment != null)
-                        CupertinoButton(
-                          padding: const EdgeInsets.only(top: 7),
-                          minimumSize: Size.zero,
-                          onPressed: () => _openAttachment(attachment),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.paperclip,
-                                size: 14,
-                                color: foreground,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Eki aç',
-                                style: TextStyle(
-                                  color: foreground,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: body.isEmpty ? 0 : 7,
+                          ),
+                          child: FileAttachmentPreview(
+                            key: ValueKey(attachment),
+                            path: attachment,
+                            foreground: foreground,
+                            load: () => widget.repository
+                                .downloadTicketAttachment(attachment),
                           ),
                         ),
                     ],
@@ -463,21 +428,10 @@ class _ConversationPageState extends State<ConversationPage> {
               padding: const EdgeInsets.only(bottom: 7),
               child: Row(
                 children: [
-                  const Icon(
-                    CupertinoIcons.paperclip,
-                    color: Color(0xFFE11D48),
-                    size: 15,
-                  ),
-                  const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      _attachment!.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppGlass.textSecondary(context),
-                        fontSize: 11,
-                      ),
+                    child: PickedFilePreview(
+                      name: _attachment!.name,
+                      bytes: _attachmentBytes!,
                     ),
                   ),
                   CupertinoButton(

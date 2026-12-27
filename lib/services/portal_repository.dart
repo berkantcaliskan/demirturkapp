@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/project_video.dart';
+import 'stored_file.dart';
 import 'upload_policy.dart';
 
 /// Server backed operations for the customer/admin portal.
@@ -487,7 +488,31 @@ class PortalRepository {
     }
   }
 
-  Future<Uri> getContractDocumentUrl(
+  /// Recently shown files, so scrolling a chat does not fetch them again.
+  final _files = <String, Future<StoredFile>>{};
+
+  /// Files are fetched with the session and shown in the app. Never hand a
+  /// Storage link to a browser: it would reveal the server address.
+  Future<StoredFile> _downloadFile(String bucket, String path, {String? name}) {
+    final key = '$bucket/$path';
+    final file = _files.remove(key) ?? _client.storage
+        .from(bucket)
+        .download(path)
+        .then((bytes) => StoredFile(
+              name: name ?? StoredFile.displayName(path),
+              bytes: bytes,
+            ));
+    _files[key] = file;
+    while (_files.length > 12) {
+      _files.remove(_files.keys.first);
+    }
+    file.then<void>((_) {}, onError: (Object _) {
+      _files.remove(key);
+    });
+    return file;
+  }
+
+  Future<StoredFile> downloadContractDocument(
     String customerId, {
     bool pending = false,
   }) async {
@@ -502,10 +527,7 @@ class PortalRepository {
     if (path == null || path.isEmpty) {
       throw const FormatException('Sözleşme dosyası bulunamadı.');
     }
-    final url = await _client.storage
-        .from('customer-contracts')
-        .createSignedUrl(path, 600);
-    return Uri.parse(url);
+    return _downloadFile('customer-contracts', path);
   }
 
   Future<List<Map<String, dynamic>>> loadMyNotes() => _allRows((start, end) => _client
@@ -816,11 +838,8 @@ class PortalRepository {
     return objectPath;
   }
 
-  Future<Uri> getTicketAttachmentUrl(String objectPath) async => Uri.parse(
-    await _client.storage
-        .from('message-attachments')
-        .createSignedUrl(objectPath, 600),
-  );
+  Future<StoredFile> downloadTicketAttachment(String objectPath) =>
+      _downloadFile('message-attachments', objectPath);
 
   Future<void> removeUnlinkedTicketAttachment(String objectPath) async {
     await _client.storage.from('message-attachments').remove([objectPath]);
@@ -869,11 +888,8 @@ class PortalRepository {
     await _client.storage.from('payment-receipts').remove([objectPath]);
   }
 
-  Future<Uri> getPaymentReceiptUrl(String objectPath) async => Uri.parse(
-    await _client.storage
-        .from('payment-receipts')
-        .createSignedUrl(objectPath, 600),
-  );
+  Future<StoredFile> downloadPaymentReceipt(String objectPath) =>
+      _downloadFile('payment-receipts', objectPath);
 
   Future<void> submitPaymentReceipt({
     required String noteId,
