@@ -359,6 +359,9 @@ class AppNotification {
   final bool isRead;
   final String type; // 'overdue', 'approved', 'message', 'reminder'
 
+  /// The chat a message notification belongs to.
+  final String? ticketId;
+
   const AppNotification({
     required this.id,
     required this.customerId,
@@ -367,6 +370,7 @@ class AppNotification {
     required this.createdAt,
     this.isRead = false,
     required this.type,
+    this.ticketId,
   });
 
   AppNotification copyWith({bool? isRead}) {
@@ -378,6 +382,7 @@ class AppNotification {
       createdAt: createdAt,
       isRead: isRead ?? this.isRead,
       type: type,
+      ticketId: ticketId,
     );
   }
 }

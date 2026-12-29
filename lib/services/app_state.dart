@@ -185,7 +185,12 @@ class AppState extends ChangeNotifier {
                     ?.toLocal() ??
                 DateTime.now(),
             isRead: row['is_read'] as bool? ?? false,
-            type: row['type'] as String? ?? 'general',
+            // Staff rows have no type column; theirs is inside `data`.
+            type:
+                (row['type'] ?? (row['data'] as Map?)?['type'])?.toString() ??
+                (row['ticket_id'] == null ? 'general' : 'message'),
+            ticketId: (row['ticket_id'] ?? (row['data'] as Map?)?['ticket_id'])
+                ?.toString(),
           ),
         )
         .toList();

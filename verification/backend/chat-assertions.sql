@@ -71,4 +71,63 @@ do $$ begin
     raise exception 'Private advisor chat leaked';
   end if;
 end $$;
+
+-- Every channel, both ways: the right people hear of it and can read it.
+reset role;
+create temp table chat_channels(channel text, ticket uuid, answerer uuid, staff_title text, customer_body text) on commit drop;
+grant all on chat_channels to authenticated;
+do $$
+declare
+  c record;
+begin
+  perform set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000001',true);
+  insert into chat_channels values
+    ('general',public.get_or_create_customer_ticket('general'),null,'Genel sohbet: yeni mesaj','Demirtürk ekibinden yeni bir mesaj aldınız.'),
+    ('finance',public.get_or_create_customer_ticket('finance'),null,'Muhasebe: yeni mesaj','Muhasebeden yeni bir mesaj aldınız.'),
+    ('advisor',public.get_or_create_customer_ticket('advisor'),null,'Satış danışmanı: yeni mesaj','Satış danışmanınızdan yeni bir mesaj aldınız.');
+  update chat_channels x set answerer=coalesce(t.assigned_staff_id,'60000000-0000-0000-0000-000000000004')
+    from public.support_tickets t where t.id=x.ticket;
+  if not exists(select 1 from chat_channels x join public.profiles p on p.id=x.answerer
+      where x.channel='finance' and p.staff_role='accounting')
+    or not exists(select 1 from chat_channels where channel='advisor' and answerer='60000000-0000-0000-0000-000000000003') then
+    raise exception 'Chat routed to the wrong person';
+  end if;
+end $$;
+set local role authenticated;
+do $$
+declare
+  c record;
+begin
+  for c in select * from chat_channels loop
+    perform set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000001',true);
+    insert into public.ticket_messages(ticket_id,sender_id,body) values(c.ticket,auth.uid(),'Soru '||c.channel);
+    perform set_config('request.jwt.claim.sub',c.answerer::text,true);
+    if not exists(select 1 from public.staff_notifications where ticket_id=c.ticket and title=c.staff_title and not is_read)
+      or not exists(select 1 from public.ticket_messages where ticket_id=c.ticket and body='Soru '||c.channel) then
+      raise exception 'Staff missed the % message', c.channel;
+    end if;
+    -- The app clears the bell for one chat with this filter.
+    update public.staff_notifications set is_read=true where data->>'ticket_id'=c.ticket::text and not is_read;
+    if exists(select 1 from public.staff_notifications where ticket_id=c.ticket and not is_read) then
+      raise exception 'Staff bell not cleared for %', c.channel;
+    end if;
+    insert into public.ticket_messages(ticket_id,sender_id,body) values(c.ticket,auth.uid(),'Yanıt '||c.channel);
+    perform set_config('request.jwt.claim.sub','60000000-0000-0000-0000-000000000001',true);
+    if not exists(select 1 from public.notifications where data->>'ticket_id'=c.ticket::text and type='message' and body=c.customer_body)
+      or not exists(select 1 from public.ticket_messages where ticket_id=c.ticket and body='Yanıt '||c.channel) then
+      raise exception 'Customer missed the % answer', c.channel;
+    end if;
+    update public.notifications set is_read=true where data->>'ticket_id'=c.ticket::text and not is_read;
+    if exists(select 1 from public.notifications where data->>'ticket_id'=c.ticket::text and not is_read) then
+      raise exception 'Customer bell not cleared for %', c.channel;
+    end if;
+  end loop;
+end $$;
+reset role;
+do $$ begin
+  if exists(select 1 from public.staff_notifications n join chat_channels c on c.ticket=n.ticket_id
+      where c.channel in ('finance','advisor') and n.staff_user_id<>c.answerer) then
+    raise exception 'A private chat notified someone else';
+  end if;
+end $$;
 rollback;
