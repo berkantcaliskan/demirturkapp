@@ -60,6 +60,11 @@ test('Incomplete CRM records are valid: no T.C., contract, plan or file yet', ()
     [bare, { seq: 2, recordId: id(2), deleted: true }])
 })
 
+test('Foreign phones, passports and foreign identity numbers are valid', () => {
+  const foreign = [record(1, { phone: '4915123456789', nationalId: 'C01X00T47' }), record(2, { phone: '5351234567', nationalId: '99123456789' })]
+  assert.deepEqual(validateFeedPage({ records: foreign, hasMore: false }, 0).records, foreign)
+})
+
 test('The sales advisor is passed on; a CRM that does not send it yet is still accepted', () => {
   const read = (overrides: Record<string, unknown>) => {
     const [value] = validateFeedPage({ records: [record(1, overrides)], hasMore: false }, 0).records
@@ -73,8 +78,8 @@ test('Every record field is validated and one bad record rejects the whole page'
   const bad: Record<string, unknown>[] = [
     { recordId: 'not-a-uuid' }, { recordId: 7 }, { seq: 0 }, { seq: 1.5 }, { seq: '2' }, { deleted: undefined },
     { fullName: '' }, { fullName: '   ' }, { fullName: 'x'.repeat(201) },
-    { nationalId: '123456789' }, { nationalId: '123456789012' }, { nationalId: '1234567890a' }, { nationalId: 12345678901 }, { nationalId: null },
-    { phone: '+905551112233' }, { phone: '05551112233' }, { phone: '' }, { phone: '904441112233' },
+    { nationalId: '1234' }, { nationalId: '1'.repeat(21) }, { nationalId: '1234567890a' }, { nationalId: 'U 1234567' }, { nationalId: 12345678901 }, { nationalId: null },
+    { phone: '+905551112233' }, { phone: '05551112233' }, { phone: '' }, { phone: '904441112233' }, { phone: '1234567' }, { phone: '1'.repeat(16) },
     { contractNumber: 'x'.repeat(41) }, { contractNumber: null }, { projectName: null }, { projectName: 'x'.repeat(201) },
     { unitLabel: undefined }, { unitLabel: 'x'.repeat(121) }, { planIds: null }, { planIds: ['x'] }, { planIds: Array(51).fill(id(1)) },
     { advisorId: null }, { advisorId: 7 }, { advisorId: 'x'.repeat(101) },

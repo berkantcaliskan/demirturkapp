@@ -20,7 +20,7 @@ that customer. One CRM plan cannot be assigned to a second customer, including
 after unlinking. Correcting ownership requires a separately audited data repair;
 the ordinary UI cannot silently move financial history. A phone or name match
 alone never grants a new app account access to an existing contract; the
-automatic transfer below additionally requires the T.C. kimlik / vergi number.
+automatic transfer below additionally requires the identity, passport or tax number.
 
 ## Automatic customer transfer (CRM → Mobil)
 
@@ -36,10 +36,13 @@ as soon as they register. Contracts are **not** approved in Mobil.
    file reference; a deleted record arrives as `{"deleted":true}`. Records are
    validated in `feed.ts` and again in SQL; one invalid record rejects the page
    and the cursor does not move. Feed errors never stop the payment refresh.
+   Phones are digits with the country code (`905XXXXXXXXX`, or 8–15 digits of
+   another country). National ids are 5–20 capital letters and digits: T.C.,
+   foreign identity, passport or tax number.
 2. **Storage.** `portal_crm_ingest_transfers` (service role only) upserts into
    `crm_customer_transfers`; a page is accepted only if the cursor it was
    requested with is still current.
-3. **Registration.** The sign-up form has an optional **T.C. kimlik / vergi no**.
+3. **Registration.** The sign-up form has an optional **Kimlik, pasaport veya vergi no**.
    Right after registration the app calls `claim_crm_contract`, which uses only
    the caller's own auth phone. If phone **and** number match, every matching
    record is linked: name, contract number, project, unit, national id and plans
@@ -142,8 +145,8 @@ legacy notes become visible again. Session clearing also clears finance caches.
 
 ## Preparing CRM records
 
-A record is ready for Mobil when its customer folder has a phone and a T.C. /
-tax number; the archive shows what is missing. Payment plans are matched to the
+A record is ready for Mobil when its customer folder has a phone (a foreign
+one written with `+` and the country code) and an identity, passport or tax number; the archive shows what is missing. Payment plans are matched to the
 folder by the saved plan, the same customer card or the same national id. Plans
 that match no folder are listed in the archive as unlinked.
 
@@ -152,6 +155,13 @@ undoes it in Mobil. Prepayment slips (P1, P2…) are payments like any other. Th
 deposit (kapora) is treated as already received when the plan was issued, because
 the plan is calculated after deducting it. The contract total is the sum of
 notes, prepayments and deposit.
+
+## Foreign phones and passports: deployment order
+
+Mobil first: apply `20261229150000_international_accounts.sql`, then deploy
+`crm-finance-worker`, `register-phone-account` and `account-settings`. Only then
+apply the CRM's `20261229160000_foreign_customers.sql`. In the other order one
+foreign record makes the old Mobil feed reject its page and the transfer stops.
 
 ## Configuration before deployment
 

@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-import '../utils/turkish_phone_input_formatter.dart';
+import '../utils/phone_input.dart';
 
 /// Input behavior only. Access and roles always come from the authenticated
 /// server profile; matching a phone number grants no staff permission.
 // These deterministic input hints are not credentials or an authorization boundary.
 // Do not add plaintext employee phone numbers to the public app source.
 bool usesStaffPasswordInput(String phone) {
-  final normalized = normalizeTurkishPhoneNumber(phone);
+  final normalized = normalizePhoneNumber(phone);
   if (normalized == null) return false;
   return const {
     '3518b21011229b487a2ab36024378c99d15486d0484eae00ccf97b2afbdcfe2c',

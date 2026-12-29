@@ -10,7 +10,8 @@ import '../../services/app_state.dart';
 import '../../services/auth_repository.dart';
 import '../../services/backend_config.dart';
 import '../../services/staff_login_policy.dart';
-import '../../utils/turkish_phone_input_formatter.dart';
+import '../../utils/identity_number.dart';
+import '../../utils/phone_input.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../../widgets/company_links.dart';
 
@@ -81,8 +82,6 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  String? _normalizePhone(String value) => normalizeTurkishPhoneNumber(value);
-
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -128,7 +127,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
     final phone = _phoneController.text.contains('@')
         ? _phoneController.text.trim().toLowerCase()
-        : _normalizePhone(_phoneController.text)!;
+        : normalizePhoneNumber(_phoneController.text)!;
     setState(() => _isLoading = true);
     try {
       final auth = AuthRepository(Supabase.instance.client);
@@ -185,8 +184,8 @@ class _AuthScreenState extends State<AuthScreen> {
         }
         widget.onAuthenticated?.call(UserRole.customer);
         // Set after the session reset above; the portal uses it on first load.
-        final nationalId = _nationalIdController.text;
-        if (nationalId.isNotEmpty) {
+        final nationalId = normalizeIdentityNumber(_nationalIdController.text);
+        if (nationalId != null) {
           widget.appState.registrationNationalId = nationalId;
         }
       } else {
@@ -240,10 +239,24 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  /// Registration starts with an editable +90; sign-in also takes an e-mail.
+  void _setPhoneForMode() {
+    final typed = _phoneController.text;
+    final number = normalizePhoneNumber(typed);
+    if (_isRegistering) {
+      _phoneController.text = number == null
+          ? defaultPhonePrefix
+          : formatPhoneNumber(number);
+    } else if (number == null) {
+      _phoneController.clear();
+    }
+  }
+
   void _setMode({bool? registering}) {
     _passwordController.clear();
     setState(() {
       _isRegistering = registering ?? _isRegistering;
+      _setPhoneForMode();
       _privacyAccepted = false;
       _awaitingOtp = false;
       _resetPasswordFlow = false;
@@ -446,19 +459,18 @@ class _AuthScreenState extends State<AuthScreen> {
                                         ? 'Telefon numarası'
                                         : 'Telefon numarası veya e-posta',
                                     hint: _isRegistering
-                                        ? '5XX XXX XX XX'
+                                        ? '+90 5XX XXX XX XX'
                                         : 'Telefon numaranız veya e-postanız',
                                     icon: CupertinoIcons.phone,
                                     fill: fieldFill,
                                     foreground: foreground,
                                     muted: muted,
-                                    prefixText: _isRegistering ? '+90' : null,
                                     keyboardType: _isRegistering
                                         ? TextInputType.phone
                                         : TextInputType.emailAddress,
                                     inputFormatters: [
                                       if (_isRegistering)
-                                        TurkishPhoneInputFormatter(),
+                                        const PhoneNumberInputFormatter(),
                                     ],
                                     enabled: !_awaitingOtp,
                                     validator: (value) {
@@ -466,10 +478,12 @@ class _AuthScreenState extends State<AuthScreen> {
                                           RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                                               .hasMatch(value?.trim() ?? ''))
                                         return null;
-                                      return _normalizePhone(value ?? '') !=
+                                      return normalizePhoneNumber(
+                                                value ?? '',
+                                              ) !=
                                               null
                                           ? null
-                                          : 'Geçerli bir Türkiye telefon numarası girin.';
+                                          : 'Geçerli bir cep telefonu numarası girin. Yurt dışı numaraları + ve ülke koduyla yazın.';
                                     },
                                   ),
                                 if (_isRegistering) ...[
@@ -477,22 +491,22 @@ class _AuthScreenState extends State<AuthScreen> {
                                   _AuthField(
                                     key: const ValueKey('register-national-id'),
                                     controller: _nationalIdController,
-                                    label: 'T.C. kimlik / vergi no (isteğe bağlı)',
-                                    hint: '10 veya 11 haneli numara',
+                                    label: 'Kimlik, pasaport veya vergi no (isteğe bağlı)',
+                                    hint: 'T.C. / yabancı kimlik, pasaport, vergi no',
                                     icon: CupertinoIcons.person_crop_square,
                                     fill: fieldFill,
                                     foreground: foreground,
                                     muted: muted,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(11),
+                                    keyboardType: TextInputType.visiblePassword,
+                                    inputFormatters: const [
+                                      IdentityNumberInputFormatter(),
                                     ],
                                     validator: (value) =>
-                                        RegExp(r'^(\d{10,11})?$')
-                                            .hasMatch(value ?? '')
+                                        (value ?? '').isEmpty ||
+                                            normalizeIdentityNumber(value!) !=
+                                                null
                                         ? null
-                                        : 'Numara 10 veya 11 haneli olmalı.',
+                                        : 'Numarayı kontrol edin.',
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.only(top: 5),
@@ -759,7 +773,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _resendOtp() async {
-    final phone = _normalizePhone(_phoneController.text);
+    final phone = normalizePhoneNumber(_phoneController.text);
     if (phone == null) return;
     setState(() => _isLoading = true);
     try {
@@ -789,7 +803,6 @@ class _AuthField extends StatelessWidget {
     required this.foreground,
     required this.muted,
     this.focusNode,
-    this.prefixText,
     this.suffix,
     this.obscureText = false,
     this.obscuringCharacter = '●',
@@ -805,7 +818,6 @@ class _AuthField extends StatelessWidget {
   final IconData icon;
   final Color fill, foreground, muted;
   final FocusNode? focusNode;
-  final String? prefixText;
   final Widget? suffix;
   final bool obscureText, enabled;
   final String obscuringCharacter;
@@ -854,12 +866,6 @@ class _AuthField extends StatelessWidget {
             fontSize: 12.5,
           ),
           prefixIcon: Icon(icon, size: 18, color: muted),
-          prefixText: prefixText,
-          prefixStyle: TextStyle(
-            color: foreground,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-          ),
           suffixIcon: suffix,
           filled: true,
           counterText: '',

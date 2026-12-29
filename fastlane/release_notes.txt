@@ -1,3 +1,5 @@
-• Alt menü görünümü düzeltildi.
-• IBAN ekranı düzenlendi.
-• Mesaj ve bildirim hataları giderildi.
+• Mesajların yenilenmesi düzeltildi.
+• Bildirim türleri tek tek kapatılabilir.
+• Yurt dışı numarasıyla kayıt açıldı.
+• Pasaport ve yabancı kimlik eklendi.
+• Şirket telefonu: 0531 373 00 54

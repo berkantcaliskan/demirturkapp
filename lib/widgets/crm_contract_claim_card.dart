@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../services/portal_repository.dart';
 import '../services/user_facing_error.dart';
+import '../utils/identity_number.dart';
 import 'website_blurred_background.dart';
 
 /// Shown to a customer whose e-Demirtürk record waits for the account's phone
@@ -30,7 +30,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
   String? _error;
 
   static const notMatchedText =
-      'Bilgiler eşleşmedi. T.C. kimlik veya vergi numaranızı kontrol edip tekrar deneyin.';
+      'Bilgiler eşleşmedi. Kimlik, pasaport veya vergi numaranızı kontrol edip tekrar deneyin.';
   static const lockedText =
       'Çok fazla deneme yapıldı. Yarın tekrar deneyebilir veya bizimle iletişime geçebilirsiniz.';
   static const reviewText =
@@ -58,7 +58,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
     }
   }
 
-  bool get _valid => RegExp(r'^\d{10,11}$').hasMatch(_nationalId.text);
+  bool get _valid => normalizeIdentityNumber(_nationalId.text) != null;
 
   Future<void> _claim() async {
     if (_busy || !_valid) return;
@@ -150,7 +150,7 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
             Text(reviewText, style: secondary)
           else ...[
             Text(
-              'Telefon numaranıza ait müşteri kaydını bulduk. Sözleşmenizi ve ödemelerinizi görmek için T.C. kimlik veya vergi numaranızı girin.',
+              'Telefon numaranıza ait müşteri kaydını bulduk. Sözleşmenizi ve ödemelerinizi görmek için kimlik, pasaport veya vergi numaranızı girin.',
               style: secondary,
             ),
             const SizedBox(height: 12),
@@ -158,15 +158,12 @@ class _CrmContractClaimCardState extends State<CrmContractClaimCard> {
               key: const ValueKey('crm-claim-national-id'),
               controller: _nationalId,
               enabled: !_busy,
-              keyboardType: TextInputType.number,
+              keyboardType: TextInputType.visiblePassword,
               textInputAction: TextInputAction.done,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(11),
-              ],
+              inputFormatters: const [IdentityNumberInputFormatter()],
               decoration: InputDecoration(
-                labelText: 'T.C. kimlik / vergi no',
-                helperText: '10 veya 11 haneli numara',
+                labelText: 'Kimlik, pasaport veya vergi no',
+                helperText: 'T.C. / yabancı kimlik, pasaport veya vergi no',
                 prefixIcon: Icon(CupertinoIcons.person_crop_square, color: accent),
                 errorText: _error,
                 errorMaxLines: 3,

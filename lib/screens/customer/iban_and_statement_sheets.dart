@@ -880,7 +880,7 @@ void showAccountStatementDialog(BuildContext context, AppState appState) {
                         ),
                         const SizedBox(height: 10),
                         _buildInfoRow(ctx, 'Müşteri / Unvan:', customer.name),
-                        _buildInfoRow(ctx, 'TCKN / VKN:', customer.tcOrTaxNo),
+                        _buildInfoRow(ctx, 'Kimlik / vergi no:', customer.tcOrTaxNo),
                         _buildInfoRow(ctx, 'Telefon:', customer.phone),
                         _buildInfoRow(
                           ctx,
