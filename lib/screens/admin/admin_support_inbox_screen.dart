@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/live_feed.dart';
 import '../../services/portal_repository.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../chat/conversation_page.dart';
@@ -26,64 +27,71 @@ class AdminSupportInboxScreen extends StatefulWidget {
 }
 
 class _AdminSupportInboxScreenState extends State<AdminSupportInboxScreen> {
-  List<Map<String, dynamic>> _tickets = const [];
+  List<Map<String, dynamic>> _allTickets = const [];
   bool _loading = true;
   Object? _error;
   bool _initialTicketOpened = false;
-  StreamSubscription<List<Map<String, dynamic>>>? _ticketSubscription;
+  late final LiveFeed<List<Map<String, dynamic>>> _feed;
+
+  /// Opening the contact page already creates a chat, so one without messages
+  /// means the customer has not written anything.
+  List<Map<String, dynamic>> get _tickets => _allTickets
+      .where(
+        (row) =>
+            (row['closed_at'] != null) == widget.closedOnly &&
+            (row['ticket_messages'] as List? ?? const []).isNotEmpty,
+      )
+      .toList();
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
-    _ticketSubscription = widget.repository.watchMyTickets().listen((_) {
-      unawaited(_load());
-    });
+    _feed = LiveFeed(
+      load: widget.repository.loadMyTickets,
+      watch: widget.repository.watchMyTickets,
+      onData: _show,
+      onError: (error) => setState(() {
+        _loading = false;
+        _error = error;
+      }),
+    )..start();
   }
 
   @override
   void dispose() {
-    _ticketSubscription?.cancel();
+    _feed.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    try {
-      final rows = await widget.repository.loadMyTickets();
+  void _show(List<Map<String, dynamic>> rows) {
+    setState(() {
+      _allTickets = rows;
+      _loading = false;
+      _error = null;
+    });
+    if (_initialTicketOpened || widget.initialTicketId == null) return;
+    _initialTicketOpened = true;
+    final ticket = rows
+        .where((row) => row['id'] == widget.initialTicketId)
+        .firstOrNull;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      setState(() {
-        _tickets = rows
-            .where((row) => (row['closed_at'] != null) == widget.closedOnly)
-            .toList();
-        _loading = false;
-        _error = null;
-      });
-      if (!_initialTicketOpened && widget.initialTicketId != null) {
-        _initialTicketOpened = true;
-        final ticket = _tickets
-            .where((row) => row['id'] == widget.initialTicketId)
-            .firstOrNull;
-        if (ticket != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) unawaited(_openConversation(ticket));
-          });
-        }
+      if (ticket != null) {
+        unawaited(_openConversation(ticket));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bu sohbet müşteri tarafından silinmiş.')),
+        );
       }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = error;
-        });
-      }
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final tickets = _tickets;
     final title = widget.closedOnly ? 'Kapanan Sohbetler' : 'Müşteri Mesajları';
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: _feed.refresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
         children: [
@@ -113,25 +121,40 @@ class _AdminSupportInboxScreenState extends State<AdminSupportInboxScreen> {
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             ),
-          if (!_loading && _tickets.isEmpty)
+          if (!_loading && _error == null && tickets.isEmpty)
             _emptyState(
               context,
               widget.closedOnly
                   ? 'Kapanmış sohbet yok.'
                   : 'Açık müşteri sohbeti yok.',
             ),
-          ..._tickets.map((ticket) => _ticketTile(context, ticket)),
+          ...tickets.map((ticket) => _ticketTile(context, ticket)),
         ],
       ),
     );
   }
 
+  (String, IconData, Color) _channel(Map<String, dynamic> ticket) =>
+      switch (ticket['channel']) {
+        'advisor' => (
+          'Satış danışmanı',
+          CupertinoIcons.person_fill,
+          const Color(0xFFE11D48),
+        ),
+        'finance' => (
+          'Muhasebe',
+          CupertinoIcons.creditcard_fill,
+          const Color(0xFF10B981),
+        ),
+        _ => (
+          'Genel sohbet',
+          CupertinoIcons.chat_bubble_2_fill,
+          const Color(0xFFFF9F0A),
+        ),
+      };
+
   String _ticketLabel(Map<String, dynamic> ticket) {
-    final channel = switch (ticket['channel']) {
-      'advisor' => 'Satış danışmanı',
-      'finance' => 'Muhasebe',
-      _ => 'Genel sohbet',
-    };
+    final channel = _channel(ticket).$1;
     final contract = (ticket['customer'] as Map?)?['contract_number'];
     return contract == null ? channel : '$channel • $contract';
   }
@@ -142,7 +165,8 @@ class _AdminSupportInboxScreenState extends State<AdminSupportInboxScreen> {
     final lastMessage = messages.isEmpty
         ? null
         : messages.last as Map<String, dynamic>;
-    final isQuick = ticket['is_quick_conversation'] == true;
+    final (channel, icon, color) = _channel(ticket);
+    final contract = customer['contract_number'];
     final dateValue = ticket[widget.closedOnly ? 'closed_at' : 'updated_at']
         ?.toString();
     return Padding(
@@ -159,20 +183,10 @@ class _AdminSupportInboxScreenState extends State<AdminSupportInboxScreen> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color:
-                      (isQuick
-                              ? const Color(0xFFFF9F0A)
-                              : const Color(0xFFE11D48))
-                          .withValues(alpha: .15),
+                  color: color.withValues(alpha: .15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  isQuick
-                      ? CupertinoIcons.bolt_horizontal_circle_fill
-                      : CupertinoIcons.chat_bubble_2_fill,
-                  color: isQuick ? Color(0xFFFF9F0A) : Color(0xFFE11D48),
-                  size: 17,
-                ),
+                child: Icon(icon, color: color, size: 17),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -187,13 +201,39 @@ class _AdminSupportInboxScreenState extends State<AdminSupportInboxScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _ticketLabel(ticket),
-                      style: const TextStyle(
-                        color: Color(0xFFA9A39A),
-                        fontSize: 11,
-                      ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: .15),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            channel,
+                            style: TextStyle(
+                              color: AppGlass.textPrimary(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (contract != null)
+                          Text(
+                            contract.toString(),
+                            style: const TextStyle(
+                              color: Color(0xFFA9A39A),
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
                     ),
                     if (lastMessage != null) ...[
                       const SizedBox(height: 4),
@@ -247,13 +287,13 @@ class _AdminSupportInboxScreenState extends State<AdminSupportInboxScreen> {
           title: customer['full_name']?.toString() ?? 'Müşteri',
           subtitle: _ticketLabel(ticket),
           staffView: true,
-          readOnlyNote: widget.closedOnly
+          readOnlyNote: ticket['closed_at'] != null
               ? 'Bu sohbet müşteri tarafından kapatıldı. Arşiv kaydı saklanıyor.'
               : null,
         ),
       ),
     );
-    if (mounted) unawaited(_load());
+    if (mounted) unawaited(_feed.refresh());
   }
 
   Widget _emptyState(BuildContext context, String label) => Padding(

@@ -1,4 +1,5 @@
 import '../../services/user_facing_error.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -199,23 +200,24 @@ void showIbanSheet(BuildContext context, AppState appState) {
                                   ),
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppGlass.subtleSurface(ctx),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  bank.branchName,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: textSecondary,
+                              if (bank.branchName.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppGlass.subtleSurface(ctx),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    bank.branchName,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -604,7 +606,10 @@ void showUploadReceiptSheet(
                                 );
                                 if (files.isEmpty || !context.mounted) return;
                                 final file = files.first;
-                                final bytes = await UploadPolicy.readFile(file, UploadPolicy.receiptBytes);
+                                final bytes = await UploadPolicy.readFile(
+                                  file,
+                                  UploadPolicy.receiptBytes,
+                                );
                                 if (!context.mounted) return;
                                 if (bytes.length > 10 * 1024 * 1024) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -624,7 +629,12 @@ void showUploadReceiptSheet(
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text(userFacingError(error, fallback: 'Dosya açılamadı. Tekrar deneyin.')),
+                                      content: Text(
+                                        userFacingError(
+                                          error,
+                                          fallback: 'Dosya açılamadı. Tekrar deneyin.',
+                                        ),
+                                      ),
                                     ),
                                   );
                                 }
@@ -732,7 +742,10 @@ void showUploadReceiptSheet(
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      userFacingError(error, fallback: 'Dekont gönderilemedi. Tekrar deneyin.'),
+                                      userFacingError(
+                                        error,
+                                        fallback: 'Dekont gönderilemedi. Tekrar deneyin.',
+                                      ),
                                     ),
                                   ),
                                 );
@@ -1138,162 +1151,230 @@ Future<void> showNotificationsSheet(
   BuildContext context,
   AppState appState, {
   PortalRepository? repository,
+  void Function(AppNotification notification)? onOpen,
 }) async {
   if (repository != null) {
     try {
       appState.replaceCustomerNotifications(
         await repository.loadMyNotifications(),
       );
-      await repository.markAllMyNotificationsRead();
-      appState.replaceCustomerNotifications(
-        await repository.loadMyNotifications(),
-      );
     } catch (error) {
-      debugPrint(userFacingError(error, fallback: 'Could not refresh inbox. Tekrar deneyin.'));
+      debugPrint(
+        userFacingError(
+          error,
+          fallback: 'Could not refresh inbox. Tekrar deneyin.',
+        ),
+      );
     }
   } else {
     appState.markAllNotificationsRead();
   }
   if (!context.mounted) return;
-  showGlassBottomSheet(
+  AppNotification? chosen;
+  final shown = <String>{};
+  await showGlassBottomSheet<void>(
     context: context,
-    builder: (ctx) {
-      final isDark = AppGlass.isDark(ctx);
-      final textPrimary = AppGlass.textPrimary(ctx);
-      final textSecondary = AppGlass.textSecondary(ctx);
-      final textMuted = AppGlass.textMuted(ctx);
-      final list = appState.customerNotifications;
+    builder: (ctx) => ListenableBuilder(
+      listenable: appState,
+      builder: (ctx, _) {
+        final isDark = AppGlass.isDark(ctx);
+        final textPrimary = AppGlass.textPrimary(ctx);
+        final textSecondary = AppGlass.textSecondary(ctx);
+        final textMuted = AppGlass.textMuted(ctx);
+        final list = appState.customerNotifications;
+        // A message stays unread until its chat is opened.
+        shown.addAll([
+          for (final item in list)
+            if (!item.isRead && item.type != 'message') item.id,
+        ]);
 
-      return IosGlassSheet(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.28)
-                      : const Color(0xFF0F172A).withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(10),
+        return IosGlassSheet(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.28)
+                        : const Color(0xFF0F172A).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Icon(CupertinoIcons.bell_fill, color: textPrimary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Bildirimler & Vade Hatırlatmaları',
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                        color: textPrimary,
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(CupertinoIcons.bell_fill, color: textPrimary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Bildirimler & Vade Hatırlatmaları',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: textPrimary,
+                        ),
+                      ),
+                    ),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size.zero,
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Icon(
+                        CupertinoIcons.xmark_circle_fill,
+                        color: textMuted,
+                        size: 24,
+                      ),
+                    ),
+                  ],
+                ),
+                Divider(color: AppGlass.dividerColor(ctx)),
+                if (repository != null && list.any((item) => !item.isRead))
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: CupertinoButton(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      minimumSize: Size.zero,
+                      onPressed: () async {
+                        try {
+                          await repository.markAllMyNotificationsRead();
+                          appState.replaceCustomerNotifications(
+                            await repository.loadMyNotifications(),
+                          );
+                        } catch (error) {
+                          debugPrint(userFacingError(error));
+                        }
+                      },
+                      child: Text(
+                        'Tümünü okundu yap',
+                        style: TextStyle(fontSize: 12, color: textSecondary),
                       ),
                     ),
                   ),
-                  CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    onPressed: () => Navigator.pop(ctx),
-                    child: Icon(
-                      CupertinoIcons.xmark_circle_fill,
-                      color: textMuted,
-                      size: 24,
+                if (list.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Henüz bildiriminiz bulunmuyor.',
+                      style: TextStyle(color: textMuted),
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: list.length,
+                      separatorBuilder: (_, _) => Divider(
+                        height: 16,
+                        color: AppGlass.dividerColor(ctx),
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = list[index];
+                        IconData icon = CupertinoIcons.bell_fill;
+                        Color color = textPrimary;
+                        if (item.type == 'overdue') {
+                          icon = CupertinoIcons.exclamationmark_triangle_fill;
+                          color = const Color(0xFFE11D48);
+                        } else if (item.type == 'approved') {
+                          icon = CupertinoIcons.checkmark_seal_fill;
+                          color = const Color(0xFF10B981);
+                        } else if (item.type == 'message') {
+                          icon = CupertinoIcons.chat_bubble_2_fill;
+                          color = textSecondary;
+                        }
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onOpen == null
+                              ? null
+                              : () {
+                                  chosen = item;
+                                  Navigator.pop(ctx);
+                                },
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: AppGlass.subtleSurface(ctx),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: AppGlass.dividerColor(ctx),
+                                    width: 0.6,
+                                  ),
+                                ),
+                                child: Icon(icon, color: color, size: 18),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.title,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      item.body,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      formatShortDate(item.createdAt),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (!item.isRead)
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  margin: const EdgeInsets.only(
+                                    left: 8,
+                                    top: 6,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFE11D48),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ],
-              ),
-              Divider(color: AppGlass.dividerColor(ctx)),
-              if (list.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Henüz bildiriminiz bulunmuyor.',
-                    style: TextStyle(color: textMuted),
-                  ),
-                )
-              else
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 16, color: AppGlass.dividerColor(ctx)),
-                    itemBuilder: (context, index) {
-                      final item = list[index];
-                      IconData icon = CupertinoIcons.bell_fill;
-                      Color color = textPrimary;
-                      if (item.type == 'overdue') {
-                        icon = CupertinoIcons.exclamationmark_triangle_fill;
-                        color = const Color(0xFFE11D48);
-                      } else if (item.type == 'approved') {
-                        icon = CupertinoIcons.checkmark_seal_fill;
-                        color = const Color(0xFF10B981);
-                      } else if (item.type == 'message') {
-                        icon = CupertinoIcons.chat_bubble_2_fill;
-                        color = textSecondary;
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: AppGlass.subtleSurface(ctx),
-                              borderRadius: BorderRadius.circular(11),
-                              border: Border.all(
-                                color: AppGlass.dividerColor(ctx),
-                                width: 0.6,
-                              ),
-                            ),
-                            child: Icon(icon, color: color, size: 18),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.title,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13.5,
-                                    color: textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  item.body,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  formatShortDate(item.createdAt),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
+  if (chosen case final item?) onOpen?.call(item);
+  if (repository == null || shown.isEmpty) return;
+  try {
+    await repository.markNotificationsRead(shown);
+    appState.replaceCustomerNotifications(
+      await repository.loadMyNotifications(),
+    );
+  } catch (error) {
+    debugPrint(userFacingError(error));
+  }
 }

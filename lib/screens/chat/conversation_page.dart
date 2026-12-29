@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/live_feed.dart';
 import '../../services/portal_repository.dart';
 import '../../services/stored_file.dart';
 import '../../services/upload_policy.dart';
@@ -57,8 +58,10 @@ class ConversationPage extends StatefulWidget {
 
 class _ConversationPageState extends State<ConversationPage> {
   final _controller = TextEditingController();
-  StreamSubscription<List<Map<String, dynamic>>>? _subscription;
+  late final LiveFeed<List<Map<String, dynamic>>> _feed;
   List<Map<String, dynamic>> _messages = const [];
+  Object? _loadError;
+  Object? _readThrough;
   PlatformFile? _attachment;
   Uint8List? _attachmentBytes;
   bool _loading = true;
@@ -69,39 +72,58 @@ class _ConversationPageState extends State<ConversationPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    _feed = LiveFeed(
+      load: () => widget.repository.loadTicketMessages(widget.ticketId),
+      watch: () => widget.repository.watchTicketMessages(widget.ticketId),
+      onData: _show,
+      onError: (error) => setState(() {
+        _loading = false;
+        _loadError = error;
+      }),
+    )..start();
   }
 
   @override
   void dispose() {
-    unawaited(_subscription?.cancel());
+    _feed.dispose();
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    try {
-      final messages = await widget.repository.loadTicketMessages(
-        widget.ticketId,
-      );
-      if (!mounted) return;
-      setState(() => _messages = messages);
-      _subscription = widget.repository
-          .watchTicketMessages(widget.ticketId)
-          .listen(
-            (rows) {
-              if (mounted) setState(() => _messages = rows);
-            },
-            onError: (Object error) => _showError(
-              error,
-              'Yeni mesajlar alınamıyor. Bağlantınızı kontrol edin.',
-            ),
-          );
-    } catch (error) {
-      _showError(error, 'Mesajlar yüklenemedi. Tekrar deneyin.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
+  void _show(List<Map<String, dynamic>> messages) {
+    setState(() {
+      _messages = messages;
+      _loading = false;
+      _loadError = null;
+    });
+    // Someone writing for another account must not clear their own bell.
+    if (messages.isEmpty ||
+        widget.readerId != null ||
+        messages.last['id'] == _readThrough) {
+      return;
     }
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    _readThrough = messages.last['id'];
+    unawaited(_markRead());
+  }
+
+  Future<void> _markRead() async {
+    try {
+      await widget.repository.markTicketNotificationsRead(widget.ticketId);
+      LiveFeed.refreshAll();
+    } catch (_) {
+      // The next new message, or opening the chat again, tries once more.
+      _readThrough = null;
+    }
+  }
+
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    unawaited(_feed.refresh());
   }
 
   void _showError(Object error, String fallback) {
@@ -117,6 +139,8 @@ class _ConversationPageState extends State<ConversationPage> {
     final bytes = _attachmentBytes;
     if (_sending || (text.isEmpty && file == null)) return;
     setState(() => _sending = true);
+    // Emptied right away, so text typed while sending is not lost.
+    _controller.clear();
     String? uploadedPath;
     try {
       if (widget.onSendText case final send?) {
@@ -136,10 +160,14 @@ class _ConversationPageState extends State<ConversationPage> {
           attachmentObjectPath: uploadedPath,
         );
       }
-      _controller.clear();
       _attachment = null;
       _attachmentBytes = null;
+      unawaited(_feed.refresh());
     } catch (error) {
+      if (mounted) {
+        final typed = _controller.text;
+        _controller.text = typed.isEmpty ? text : '$text\n$typed';
+      }
       if (uploadedPath != null) {
         try {
           await widget.repository.removeUnlinkedTicketAttachment(uploadedPath);
@@ -245,6 +273,17 @@ class _ConversationPageState extends State<ConversationPage> {
       body: SafeArea(
         child: Column(
           children: [
+            if (_loadError != null && _messages.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Yeni mesajlar alınamıyor. Yeniden deneniyor...',
+                  style: TextStyle(
+                    color: AppGlass.textMuted(context),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
             Expanded(child: _timeline(context)),
             if (widget.readOnlyNote != null)
               Padding(
@@ -270,8 +309,31 @@ class _ConversationPageState extends State<ConversationPage> {
       return Center(
         child: _loading
             ? const CircularProgressIndicator(strokeWidth: 2)
+            : _loadError != null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      userFacingError(
+                        _loadError!,
+                        fallback: 'Mesajlar yüklenemedi.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppGlass.textMuted(context)),
+                    ),
+                  ),
+                  CupertinoButton(
+                    onPressed: _retry,
+                    child: const Text('Tekrar dene'),
+                  ),
+                ],
+              )
             : Text(
-                'Mesajlaşmayı başlatın.',
+                widget.readOnlyNote == null
+                    ? 'Mesajlaşmayı başlatın.'
+                    : 'Bu sohbette mesaj yok.',
                 style: TextStyle(color: AppGlass.textMuted(context)),
               ),
       );

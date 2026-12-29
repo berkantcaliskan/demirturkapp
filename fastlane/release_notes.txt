@@ -1,4 +1,3 @@
-• Uygulama daha akıcı hâle getirildi.
-• Sohbetler tam sayfa açılır.
-• Fotoğraf ve PDF uygulamada açılır.
-• Ödeme bilgileri sayfası eklendi.
+• Alt menü görünümü düzeltildi.
+• IBAN ekranı düzenlendi.
+• Mesaj ve bildirim hataları giderildi.

@@ -27,6 +27,7 @@ class _FileRepository extends PortalRepository {
       );
 
   final opened = <String>[];
+  final extra = <Map<String, dynamic>>[];
   final incoming = StreamController<List<Map<String, dynamic>>>();
 
   @override
@@ -48,6 +49,7 @@ class _FileRepository extends PortalRepository {
       'body': 'Listeyi de ekledim',
       'attachment_object_path': 'ticket/customer/1798392825944000_liste.xlsx',
     },
+    ...extra,
   ];
 
   @override
@@ -123,15 +125,13 @@ void main() {
     expect(repository.opened, hasLength(1));
 
     // A new message must not make the photo load again.
-    repository.incoming.add([
-      ...await repository.loadTicketMessages('ticket'),
-      {
-        'id': '3',
-        'created_at': '2026-12-27T10:02:00',
-        'sender_id': 'me',
-        'body': 'Teşekkürler',
-      },
-    ]);
+    repository.extra.add({
+      'id': '3',
+      'created_at': '2026-12-27T10:02:00',
+      'sender_id': 'me',
+      'body': 'Teşekkürler',
+    });
+    repository.incoming.add(const []);
     await _settle(tester);
     expect(find.text('Teşekkürler'), findsOneWidget);
     expect(repository.opened, hasLength(1));

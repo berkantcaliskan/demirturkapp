@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/backend_config.dart';
+import 'services/live_feed.dart';
 import 'services/portal_repository.dart';
 import 'services/push_notification_service.dart';
 import 'services/secure_session_storage.dart';
@@ -420,7 +421,7 @@ class _MainShellState extends State<MainShell> {
 
   PortalRepository? _portalRepository;
   PushNotificationService? _pushService;
-  StreamSubscription<List<Map<String, dynamic>>>? _notificationSubscription;
+  LiveFeed<List<Map<String, dynamic>>>? _notificationFeed;
   StreamSubscription<List<Map<String, dynamic>>>? _notesSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _customersSubscription;
   bool _backendDataReady = false;
@@ -440,26 +441,23 @@ class _MainShellState extends State<MainShell> {
         staffNotifications: widget.appState.currentRole.isStaff,
       );
       _pushService = PushNotificationService(Supabase.instance.client);
-      _notificationSubscription = _portalRepository!
-          .watchMyNotifications()
-          .listen(
-            widget.appState.replaceCustomerNotifications,
-            onError: (Object error) => debugPrint(
-              userFacingError(
-                error,
-                fallback: 'Inbox realtime error. Tekrar deneyin.',
-              ),
-            ),
-          );
+      _notificationFeed = LiveFeed(
+        load: _portalRepository!.loadMyNotifications,
+        watch: _portalRepository!.watchMyNotifications,
+        onData: widget.appState.replaceCustomerNotifications,
+        onError: (error) => debugPrint(
+          userFacingError(
+            error,
+            fallback: 'Inbox refresh failed. Tekrar deneyin.',
+          ),
+        ),
+      )..start();
       unawaited(
         _pushService!.start(
-          onMessage: (payload) {
-            unawaited(_refreshNotifications());
-          },
+          onMessage: (_) => LiveFeed.refreshAll(),
           onOpened: _openPushNotification,
         ),
       );
-      unawaited(_refreshNotifications());
       unawaited(_loadUserPreferences());
       unawaited(_loadPortalData());
       _notesSubscription = _portalRepository!.watchNotes().listen(
@@ -498,23 +496,6 @@ class _MainShellState extends State<MainShell> {
       // leaving the user on an endless spinner.
       _portalRepository = widget.previewRepository;
       _backendDataReady = true;
-    }
-  }
-
-  Future<void> _refreshNotifications() async {
-    final repository = _portalRepository;
-    if (repository == null) return;
-    try {
-      widget.appState.replaceCustomerNotifications(
-        await repository.loadMyNotifications(),
-      );
-    } catch (error) {
-      debugPrint(
-        userFacingError(
-          error,
-          fallback: 'Inbox refresh failed. Tekrar deneyin.',
-        ),
-      );
     }
   }
 
@@ -782,10 +763,14 @@ class _MainShellState extends State<MainShell> {
         if (staff) {
           _adminTabIndex = type == 'contract' ? 2 : 0;
         } else {
-          _customerTabIndex = type == 'contract' ? 4 : 1;
+          _customerTabIndex = switch (type) {
+            'contract' => 4,
+            'message' => 2,
+            _ => 1,
+          };
         }
       });
-      unawaited(_refreshNotifications());
+      unawaited(_notificationFeed?.refresh());
       unawaited(_refreshMyCustomer());
       unawaited(_refreshPortalNotes());
     });
@@ -914,7 +899,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     unawaited(_pushService?.dispose());
-    unawaited(_notificationSubscription?.cancel());
+    _notificationFeed?.dispose();
     unawaited(_notesSubscription?.cancel());
     unawaited(_customersSubscription?.cancel());
     super.dispose();
@@ -1092,6 +1077,12 @@ class _MainShellState extends State<MainShell> {
                             context,
                             widget.appState,
                             repository: _portalRepository,
+                            onOpen: (item) => _openPushNotification({
+                              'type': item.type,
+                              'ticket_id': item.ticketId,
+                              'notification_id': item.id,
+                              'staff_notification_id': item.id,
+                            }),
                           ),
                           child: Container(
                             width: 35.2 * headerScale,
@@ -1316,7 +1307,8 @@ class _MainShellState extends State<MainShell> {
         filter: ImageFilter.blur(sigmaX: 28.0, sigmaY: 28.0),
         child: Container(
           height: _bottomBarHeight + bottomPad + textExtra,
-          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+          // The same space above and below the 52 px indicator.
+          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad + 4),
           decoration: BoxDecoration(
             color: isDark
                 ? const Color(0xFF141312).withValues(alpha: 0.48)
@@ -1339,6 +1331,7 @@ class _MainShellState extends State<MainShell> {
                     widthFactor: 1.0 / items.length,
                     heightFactor: 1.0,
                     child: Container(
+                      key: const ValueKey('nav-indicator'),
                       decoration: BoxDecoration(
                         color: isDark
                             ? const Color(0xFFF5F3F0).withValues(alpha: .9)
@@ -1349,79 +1342,83 @@ class _MainShellState extends State<MainShell> {
                   ),
                 ),
               ),
-              Row(
-                children: List.generate(items.length, (idx) {
-                  final item = items[idx];
-                  final isSelected = idx == activeIndex;
-                  final activeFg = isDark
-                      ? const Color(0xFF121110)
-                      : Colors.white;
-                  final inactiveFg = isDark
-                      ? const Color(0xFF9C958C)
-                      : const Color(0xFF64748B);
+              // Fills the bar, so icon and label sit in the middle of the indicator.
+              Positioned.fill(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: List.generate(items.length, (idx) {
+                    final item = items[idx];
+                    final isSelected = idx == activeIndex;
+                    final activeFg = isDark
+                        ? const Color(0xFF121110)
+                        : Colors.white;
+                    final inactiveFg = isDark
+                        ? const Color(0xFF9C958C)
+                        : const Color(0xFF64748B);
 
-                  return Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (isCustomer) {
-                          _switchCustomerTab(idx);
-                        } else {
-                          _switchAdminTab(idx);
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Icon(
-                                  isSelected ? item.activeIcon : item.icon,
-                                  size: 20,
-                                  color: isSelected ? activeFg : inactiveFg,
-                                ),
-                                if (item.badgeCount > 0)
-                                  Positioned(
-                                    right: -6,
-                                    top: -3,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFE11D48),
-                                        shape: BoxShape.circle,
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (isCustomer) {
+                            _switchCustomerTab(idx);
+                          } else {
+                            _switchAdminTab(idx);
+                          }
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(
+                                    isSelected ? item.activeIcon : item.icon,
+                                    size: 20,
+                                    color: isSelected ? activeFg : inactiveFg,
+                                  ),
+                                  if (item.badgeCount > 0)
+                                    Positioned(
+                                      right: -6,
+                                      top: -3,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFE11D48),
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
                                     ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    letterSpacing: -0.2,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected ? activeFg : inactiveFg,
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  letterSpacing: -0.2,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isSelected ? activeFg : inactiveFg,
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  }),
+                ),
               ),
             ],
           ),
