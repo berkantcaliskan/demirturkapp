@@ -1,3 +1,4 @@
+• Mesajların yenilenmesi düzeltildi.
 • Bildirim türleri tek tek kapatılabilir.
 • Yurt dışı numarasıyla kayıt açıldı.
 • Pasaport ve yabancı kimlik eklendi.

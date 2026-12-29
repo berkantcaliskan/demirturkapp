@@ -11,6 +11,7 @@ class AppRelease {
 /// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
   AppRelease('1.0.29', '29 Aralık 2026', [
+    'Mesajların yenilenmesi düzeltildi.',
     'Bildirim türleri tek tek kapatılabilir.',
     'Yurt dışı numarasıyla kayıt açıldı.',
     'Pasaport ve yabancı kimlik eklendi.',
