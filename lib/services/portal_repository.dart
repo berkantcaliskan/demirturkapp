@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/project_video.dart';
+import '../utils/phone_input.dart';
 import 'stored_file.dart';
 import 'upload_policy.dart';
 
@@ -454,7 +455,7 @@ class PortalRepository {
       contractFileBytes,
       fileOptions: FileOptions(contentType: contractContentType, upsert: false),
     );
-    final normalizedPhone = _normalizeTurkishPhone(phone);
+    final normalizedPhone = normalizePhoneNumber(phone) ?? phone.trim();
     final contractDateText =
         '${contractDate.year.toString().padLeft(4, '0')}-${contractDate.month.toString().padLeft(2, '0')}-${contractDate.day.toString().padLeft(2, '0')}';
     try {
@@ -926,16 +927,6 @@ class PortalRepository {
   }
 }
 
-String _normalizeTurkishPhone(String value) {
-  final digits = value.replaceAll(RegExp(r'\D'), '');
-  if (digits.startsWith('90') && digits.length == 12) return '+$digits';
-  if (digits.startsWith('0') && digits.length == 11) {
-    return '+90${digits.substring(1)}';
-  }
-  if (digits.length == 10) return '+90$digits';
-  return value.trim();
-}
-
 const crmClaimResults = {'linked', 'not_found', 'locked', 'review'};
 
 /// Coarse CRM transfer state for the signed-in customer.
@@ -977,7 +968,7 @@ String? crmTransferReasonText(String? reason) => switch (reason) {
   'account_phone_mismatch' =>
     'Hesabın telefon numarası doğrulanmamış veya kayıtla uyuşmuyor.',
   'identity_missing' =>
-    'e-Demirtürk kaydında T.C. kimlik / vergi numarası yok.',
+    'e-Demirtürk kaydında T.C. / yabancı kimlik, pasaport veya vergi numarası yok.',
   'staff_account' => 'Personel hesabı müşteri olarak bağlanamaz.',
   'customer_missing' => 'Uygulama hesabı bulunamadı.',
   'transfer_changed' => 'Aktarım değişti. Listeyi yenileyin.',

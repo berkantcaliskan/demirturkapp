@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.2';
+import { normalizePhone } from '../_shared/phone.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,18 +26,6 @@ function getServerKey(): string | null {
     }
   }
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? null;
-}
-
-function normalizePhone(value: string): string | null {
-  let digits = value.replace(/\D/g, '');
-  if (digits.startsWith('0090') && digits.length === 14) {
-    digits = digits.slice(4);
-  } else if (digits.startsWith('90') && digits.length === 12) {
-    digits = digits.slice(2);
-  } else if (digits.startsWith('0') && digits.length === 11) {
-    digits = digits.slice(1);
-  }
-  return digits.length === 10 && digits.startsWith('5') ? `+90${digits}` : null;
 }
 
 async function getStaffPhones(admin: SupabaseClient): Promise<Set<string> | null> {

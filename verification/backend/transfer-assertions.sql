@@ -352,3 +352,48 @@ BEGIN
   RAISE EXCEPTION 'Invalid advisor accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 END $$;
+
+-- Foreign phone, passport and foreign identity number. Also: a ten-digit foreign phone (Cuba, +53 1234 5678)
+-- never reads as the Turkish number with the same digits, in either direction.
+INSERT INTO auth.users(id, phone, phone_confirmed_at, raw_user_meta_data) VALUES
+ ('50000000-0000-0000-0000-000000000021', '4915123456789', now(), '{"full_name":"Yabancı Müşteri"}'),
+ ('50000000-0000-0000-0000-000000000022', '5312345678', now(), '{"full_name":"Kübalı Müşteri"}'),
+ ('50000000-0000-0000-0000-000000000023', '905312345678', now(), '{"full_name":"Türk Müşteri"}');
+DO $$ DECLARE cursor_now bigint := public.portal_crm_transfer_cursor(); BEGIN
+ PERFORM public.portal_crm_ingest_transfers(cursor_now, jsonb_build_array(
+  pg_temp.rec((cursor_now + 1)::integer, 21, 'Yabancı Müşteri', 'C01X00T47', '4915123456789', 'CRM-0021'),
+  pg_temp.rec((cursor_now + 2)::integer, 22, 'Türk Müşteri', '99123456789', '905312345678', 'CRM-0022')));
+END $$;
+SET ROLE authenticated;
+DO $$ DECLARE got text; BEGIN
+ PERFORM set_config('request.jwt.claim.sub', '50000000-0000-0000-0000-000000000022', false);
+ PERFORM public.ensure_my_customer_record('Kübalı Müşteri');
+ IF (public.my_crm_claim_status()->>'claimable')::boolean OR public.claim_crm_contract('99123456789') <> 'not_found'
+ THEN RAISE EXCEPTION 'A foreign phone reached a Turkish customer record'; END IF;
+ PERFORM set_config('request.jwt.claim.sub', '50000000-0000-0000-0000-000000000023', false);
+ PERFORM public.ensure_my_customer_record('Türk Müşteri');
+ IF public.claim_crm_contract('99 123 456 789') <> 'linked' THEN RAISE EXCEPTION 'Foreign identity number not accepted'; END IF;
+ PERFORM set_config('request.jwt.claim.sub', '50000000-0000-0000-0000-000000000021', false);
+ PERFORM public.ensure_my_customer_record('Yabancı Müşteri');
+ IF NOT (public.my_crm_claim_status()->>'claimable')::boolean THEN RAISE EXCEPTION 'Foreign phone cannot see its waiting record'; END IF;
+ IF public.claim_crm_contract('C01X00T48') <> 'not_found' THEN RAISE EXCEPTION 'Wrong passport accepted'; END IF;
+ got := public.claim_crm_contract('c01x-00t47');
+ IF got <> 'linked' THEN RAISE EXCEPTION 'Passport claim failed: %', got; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', false);
+SELECT public.create_portal_contract('Yabancı Alıcı', 'P1234567', '+44 7400 123456', '10000000-0000-0000-0000-000000000003',
+  DATE '2028-01-05', 'Mobil projesi', 'C-4', NULL, NULL, NULL);
+DO $$ BEGIN
+ BEGIN
+  PERFORM public.create_portal_contract('Sabit Hat', '', '+90 212 552 44 54', '10000000-0000-0000-0000-000000000003', DATE '2028-01-05', 'Mobil projesi', 'C-5', NULL, NULL, NULL);
+ EXCEPTION WHEN OTHERS THEN RETURN; END;
+ RAISE EXCEPTION 'Turkish landline accepted';
+END $$;
+RESET ROLE;
+SELECT public.portal_save_account('50000000-0000-0000-0000-000000000022', 'Kübalı Müşteri', '+53 1234 5679');
+DO $$ BEGIN
+ IF (SELECT phone || contract_number || national_or_tax_id FROM public.customers WHERE auth_user_id = '50000000-0000-0000-0000-000000000021') IS DISTINCT FROM '+4915123456789CRM-0021C01X00T47'
+ OR (SELECT phone FROM public.customers WHERE auth_user_id = '50000000-0000-0000-0000-000000000022') IS DISTINCT FROM '+5312345679'
+ OR NOT EXISTS (SELECT 1 FROM public.pending_contract_records WHERE phone = '+447400123456')
+ THEN RAISE EXCEPTION 'Foreign account data is wrong'; END IF;
+END $$;

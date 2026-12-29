@@ -1,14 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+import { normalizePhone } from '../_shared/phone.ts';
 
 const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json'};
 const reply = (data: unknown, status=200) => new Response(JSON.stringify(data),{status,headers});
-function phone(value: string) {
-  let d=value.replace(/\D/g,'');
-  if(d.length===14 && d.startsWith('0090')) d=d.slice(4);
-  else if(d.length===12 && d.startsWith('90')) d=d.slice(2);
-  else if(d.length===11 && d.startsWith('0')) d=d.slice(1);
-  return /^5\d{9}$/.test(d)?`+90${d}`:null;
-}
 Deno.serve(async req=>{
   if(req.method==='OPTIONS') return new Response('ok',{headers});
   if(req.method!=='POST') return reply({error:'Yöntem desteklenmiyor.'},405);
@@ -62,7 +56,7 @@ Deno.serve(async req=>{
       return reply({ok:true});
     }
     if(body.action!=='update') return reply({error:'Geçersiz işlem.'},400);
-    const name=String(body.name??'').trim(), nextPhone=phone(String(body.phone??''));
+    const name=String(body.name??'').trim(), nextPhone=normalizePhone(String(body.phone??''));
     if(name.length<3 || name.length>100 || !nextPhone) return reply({error:'Ad soyad ve telefon numarasını kontrol edin.'},400);
     const nextEmail=String(body.email??'').trim().toLowerCase();
     if(nextEmail.length>254) return reply({error:'Geçerli bir e-posta girin.'},400);

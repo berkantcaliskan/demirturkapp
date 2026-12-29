@@ -133,9 +133,11 @@ are not stored in app code. New server-provisioned staff passwords must contain
 letters and numbers, with 6–128 characters. Rotating the existing staff accounts
 is a separate authorized operation once the new passwords are supplied.
 
-Customers create an account with only a Turkish mobile number and a six-digit
-password. The number is normalized to `+90XXXXXXXXXX`, so a leading `0`, a
-`+90` prefix, spaces and punctuation do not change the username. Registration
+Customers create an account with only a mobile number and a six-digit password.
+The field starts with `+90`; replacing the country code accepts numbers of any
+other country. Turkish numbers are normalized to `+90XXXXXXXXXX`, so a leading
+`0`, a `+90` prefix, spaces and punctuation do not change the username. Foreign
+numbers always need their country code. Staff accounts stay Turkish. Registration
 uses the `register-phone-account` Edge Function and does not send an SMS. The
 Supabase Auth session remains in place behind the scenes because database RLS
 uses that session to scope customer data; the service key is only used by the

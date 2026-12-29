@@ -160,7 +160,7 @@ class _CrmTransferReviewSheetState extends State<CrmTransferReviewSheet> {
             const SizedBox(height: 6),
             Text(
               'e-Demirtürk’te kaydı açılan ve henüz uygulama hesabına bağlanmayan müşteriler. '
-              'Müşteri aynı telefonla kaydolup T.C. kimlik / vergi numarasını girdiğinde kaydı kendiliğinden bağlanır.',
+              'Müşteri aynı telefonla kaydolup kimlik, pasaport veya vergi numarasını girdiğinde kaydı kendiliğinden bağlanır.',
               style: TextStyle(
                 color: AppGlass.textSecondary(context),
                 fontSize: 12.5,
