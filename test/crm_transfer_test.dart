@@ -108,16 +108,15 @@ void main() {
     expect(find.text('Kaydınız hazır'), findsNothing);
   });
 
-  testWidgets('Only 10-11 digit numbers can be submitted; a mismatch shows a clear message', (tester) async {
+  testWidgets('Only a possible identity number can be submitted; a mismatch shows a clear message', (tester) async {
     final repository = FakeTransferRepository(status: claimable, results: ['not_found', 'locked']);
     await pumpCard(tester, repository);
     expect(find.text('Kaydınız hazır'), findsOneWidget);
     final field = find.byKey(const ValueKey('crm-claim-national-id'));
-    expect(tester.widget<TextField>(field).keyboardType, TextInputType.number);
 
-    await tester.enterText(field, '12ab3456789');
+    await tester.enterText(field, 'ab-12');
     await tester.pump();
-    expect(tester.widget<TextField>(field).controller!.text, '123456789');
+    expect(tester.widget<TextField>(field).controller!.text, 'AB12');
     expect(tester.widget<FilledButton>(claimButton).onPressed, isNull);
 
     await tester.enterText(field, '12345678901');

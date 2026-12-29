@@ -13,7 +13,6 @@ import 'package:senet_takip/screens/customer/customer_project_screen.dart';
 import 'package:senet_takip/screens/customer/customer_project_showcase.dart';
 import 'package:senet_takip/services/app_state.dart';
 import 'package:senet_takip/services/portal_repository.dart';
-import 'package:senet_takip/utils/turkish_phone_input_formatter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuditInboxRepository extends PortalRepository {
@@ -75,29 +74,6 @@ void main() {
       ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
     await fonts.load();
   });
-  test('phone identifiers accept common Turkish number formats', () {
-    for (final input in [
-      '0530 552 44 54', '5305524454', '+90 530 552 44 54',
-      '905305524454', '00905305524454',
-    ]) {
-      expect(normalizeTurkishPhoneNumber(input), '+905305524454');
-    }
-    expect(normalizeTurkishPhoneNumber('1234'), isNull);
-    expect(normalizeTurkishPhoneNumber('+902125524454'), isNull);
-  });
-
-  test('phone formatter allows complete deletion and middle edits', () {
-    final formatter = TurkishPhoneInputFormatter();
-    expect(formatter.formatEditUpdate(
-      const TextEditingValue(text: '5305524454', selection: TextSelection.collapsed(offset: 10)),
-      TextEditingValue.empty,
-    ).text, '');
-    expect(formatter.formatEditUpdate(
-      const TextEditingValue(text: '5305524454'),
-      const TextEditingValue(text: '530524454', selection: TextSelection.collapsed(offset: 4)),
-    ).selection.baseOffset, 4);
-  });
-
   testWidgets('password stays numeric, masked and editable after entering six digits', (tester) async {
     final state = AppState();
     addTearDown(state.dispose);

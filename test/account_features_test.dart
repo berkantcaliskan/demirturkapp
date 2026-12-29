@@ -56,11 +56,15 @@ void main() {
       await tester.enterText(fields.at(0), 'Mehmet Yılmaz');
       await tester.enterText(fields.at(1), 'mehmet@example.invalid');
       await tester.enterText(fields.at(2), '5555555555');
-      // Optional T.C. / tax number: digits only, at most 11.
-      await tester.enterText(fields.at(3), '12ab345678901234');
+      expect(
+        tester.widget<TextFormField>(fields.at(2)).controller!.text,
+        '+90 555 555 55 55',
+      );
+      // Optional identity, passport or tax number: capital letters and digits.
+      await tester.enterText(fields.at(3), 'u 12.345-678');
       expect(
         tester.widget<TextFormField>(fields.at(3)).controller!.text,
-        '12345678901',
+        'U12345678',
       );
       await tester.enterText(fields.at(4), '826451');
       await tester.pumpAndSettle();

@@ -10,6 +10,13 @@ class AppRelease {
 /// `pubspec.yaml` and the text for both stores in `fastlane/release_notes.txt`,
 /// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
+  AppRelease('1.0.29', '29 Aralık 2026', [
+    'Mesajların yenilenmesi düzeltildi.',
+    'Bildirim türleri tek tek kapatılabilir.',
+    'Yurt dışı numarasıyla kayıt açıldı.',
+    'Pasaport ve yabancı kimlik eklendi.',
+    'Şirket telefonu: 0531 373 00 54',
+  ]),
   AppRelease('1.0.28', '29 Aralık 2026', [
     'Alt menü görünümü düzeltildi.',
     'IBAN ekranı düzenlendi.',
@@ -30,7 +37,6 @@ const appReleases = [
     'Hesabım ekranı yenilendi.',
     'Adres için harita seçimi eklendi.',
     'Web sitemiz bağlantılara eklendi.',
-    'Şirket telefonumuz 444 6 954 oldu.',
   ]),
   AppRelease('1.0.24', '19 Aralık 2026', ['Hakkında bölümü eklendi.']),
   AppRelease('1.0.23', '19 Aralık 2026', [

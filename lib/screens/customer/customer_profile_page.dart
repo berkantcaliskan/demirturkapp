@@ -6,7 +6,7 @@ import '../../services/account_pdf_export.dart';
 import '../../services/app_state.dart';
 import '../../services/auth_repository.dart';
 import '../../services/portal_repository.dart';
-import '../../utils/turkish_phone_input_formatter.dart';
+import '../../utils/phone_input.dart';
 import '../../widgets/app_select.dart';
 import '../../widgets/settings_page.dart';
 
@@ -63,7 +63,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
         _account = a;
         _name.text = a['name'] ?? '';
         _email.text = a['email'] ?? '';
-        _phone.text = a['phone'] ?? '';
+        _phone.text = formatPhoneNumber(a['phone'] ?? '');
         _loaded = true;
         _error = null;
       });
@@ -126,7 +126,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
 
   Future<void> _save() async {
     if (_name.text.trim().length < 3 ||
-        normalizeTurkishPhoneNumber(_phone.text) == null) {
+        normalizePhoneNumber(_phone.text) == null) {
       _message('Ad soyad ve telefon numarasını kontrol edin.');
       return;
     }
@@ -282,7 +282,7 @@ class _CustomerProfilePageState extends State<CustomerProfilePage> {
           controller: _phone,
           label: 'Telefon numarası',
           keyboardType: TextInputType.phone,
-          inputFormatters: [TurkishPhoneInputFormatter()],
+          inputFormatters: const [PhoneNumberInputFormatter()],
           enabled: !_busy,
         ),
         const SizedBox(height: 14),

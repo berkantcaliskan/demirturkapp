@@ -86,7 +86,16 @@ platform :ios do
     upload_to_testflight(api_key: api_key, ipa: ipa, distribute_external: false)
     if submit
       bundle_id = 'com.sirket.senettakip.senetTakip'
-      live = Spaceship::ConnectAPI::App.find(bundle_id)&.get_live_app_store_version
+      app = Spaceship::ConnectAPI::App.find(bundle_id)
+      # A version still in review is withdrawn first; the new one takes its place.
+      in_review = -> { app&.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS) }
+      if (pending = in_review.call)
+        UI.message('Withdrawing the version that is still in review')
+        pending.cancel_submission
+        40.times { in_review.call ? sleep(15) : break }
+        UI.user_error!('The version in review could not be withdrawn') if in_review.call
+      end
+      live = app&.get_live_app_store_version
       UI.user_error!('No live App Store version found') unless live
       # An update needs "What's New" in every language of the store page; nothing else is changed.
       release_notes = live.get_app_store_version_localizations.to_h { |item| [item.locale, notes] }

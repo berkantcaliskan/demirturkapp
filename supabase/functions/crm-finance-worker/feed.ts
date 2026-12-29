@@ -35,8 +35,8 @@ export function validateFeedRecord(value: any): FeedRecord {
   const { seq, recordId } = value
   if (value.deleted) return { seq, recordId, deleted: true }
   if (!text(value.fullName, 1, 200)
-    || typeof value.nationalId !== 'string' || !/^(\d{10,11})?$/.test(value.nationalId)
-    || typeof value.phone !== 'string' || !/^905\d{9}$/.test(value.phone)
+    || typeof value.nationalId !== 'string' || !/^([0-9A-Z]{5,20})?$/.test(value.nationalId)
+    || typeof value.phone !== 'string' || !/^(905\d{9}|(?!90)[1-9]\d{7,14})$/.test(value.phone)
     || !text(value.contractNumber, 0, 40) || !text(value.projectName, 0, 200) || !text(value.unitLabel, 0, 120)
     || (value.advisorId !== undefined && !text(value.advisorId, 0, 100))
     || !Array.isArray(value.planIds) || value.planIds.length > 50
