@@ -10,6 +10,7 @@ import '../../widgets/settings_page.dart';
 import '../../widgets/website_blurred_background.dart';
 import 'customer_contract_card.dart';
 import 'customer_profile_page.dart';
+import 'notification_settings_page.dart';
 
 class CustomerAccountSettings extends StatelessWidget {
   const CustomerAccountSettings({
@@ -76,7 +77,15 @@ class CustomerAccountSettings extends StatelessWidget {
           SettingsRow(
             icon: Icons.notifications_outlined,
             title: 'Bildirimler',
-            onTap: onNotifications,
+            opensPage: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotificationSettingsPage(
+                  repository: repository,
+                  onPhonePermission: onNotifications,
+                ),
+              ),
+            ),
           ),
         ],
       ),

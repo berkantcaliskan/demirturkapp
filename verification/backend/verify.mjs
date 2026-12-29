@@ -61,6 +61,8 @@ try {
 console.log('All migrations, authorization and CRM finance checks passed.');
 await db.exec(await readFile(new URL('./chat-assertions.sql', import.meta.url), 'utf8'));
 console.log('Chat isolation and sender name checks passed.');
+await db.exec(await readFile(new URL('./notification-choice-assertions.sql', import.meta.url), 'utf8'));
+console.log('Notification choice checks passed.');
 await db.exec(await readFile(new URL('./project-video-assertions.sql', import.meta.url), 'utf8'));
 console.log('Project video visibility checks passed.');
 await db.exec(await readFile(new URL('./account-assertions.sql', import.meta.url), 'utf8'));
