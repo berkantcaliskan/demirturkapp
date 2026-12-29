@@ -13,6 +13,7 @@ const appReleases = [
   AppRelease('1.0.28', '29 Aralık 2026', [
     'Alt menü görünümü düzeltildi.',
     'IBAN ekranı düzenlendi.',
+    'Mesaj ve bildirim hataları giderildi.',
   ]),
   AppRelease('1.0.27', '27 Aralık 2026', [
     'Uygulama daha akıcı hâle getirildi.',

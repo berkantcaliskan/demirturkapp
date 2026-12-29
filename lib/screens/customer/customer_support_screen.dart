@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/app_models.dart';
 import '../../services/app_state.dart';
+import '../../services/live_feed.dart';
 import '../../services/portal_repository.dart';
 import '../../widgets/website_blurred_background.dart';
 import '../../widgets/company_links.dart';
@@ -1065,68 +1066,89 @@ class _BackendSupportScreen extends StatefulWidget {
 
 class _BackendSupportScreenState extends State<_BackendSupportScreen> {
   List<Map<String, dynamic>> _tickets = const [];
-  bool _loading = true;
+  bool _loadingList = true;
+  bool _opening = false;
   Object? _loadError;
   bool _initialTicketOpened = false;
+  late final LiveFeed<List<Map<String, dynamic>>> _feed;
+
+  bool get _loading => _loadingList || _opening;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadTickets());
-  }
-
-  Future<void> _loadTickets() async {
-    try {
-      final tickets = await widget.repository.loadMyTickets();
-      if (!mounted) return;
-      setState(() {
-        _tickets = tickets
-            .where(
-              (ticket) =>
-                  ticket['hidden_for_customer_at'] == null &&
-                  ticket['deleted_at'] == null,
-            )
-            .toList();
-        _loading = false;
-        _loadError = null;
-      });
-      if (!_initialTicketOpened && widget.initialTicketId != null) {
-        _initialTicketOpened = true;
-        final ticket = _tickets
-            .where(
-              (row) =>
-                  row['id'] == widget.initialTicketId &&
-                  row['closed_at'] == null,
-            )
-            .firstOrNull;
-        if (ticket != null) {
-          unawaited(
-            _openChannel(
-              ticket['channel'].toString(),
-              ticketId: ticket['id'].toString(),
-            ),
-          );
-        }
-      }
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
+    _feed = LiveFeed(
+      load: widget.repository.loadMyTickets,
+      watch: widget.repository.watchMyTickets,
+      onData: _show,
+      onError: (error) => setState(() {
+        _loadingList = false;
         _loadError = error;
-      });
-    }
+      }),
+    )..start();
   }
 
-  Future<void> _openChannel(String channel, {String? ticketId}) async {
-    if (channel == 'advisor' &&
+  @override
+  void dispose() {
+    _feed.dispose();
+    super.dispose();
+  }
+
+  void _show(List<Map<String, dynamic>> tickets) {
+    setState(() {
+      _tickets = tickets
+          .where(
+            (ticket) =>
+                ticket['hidden_for_customer_at'] == null &&
+                ticket['deleted_at'] == null,
+          )
+          .toList();
+      _loadingList = false;
+      _loadError = null;
+    });
+    if (_initialTicketOpened || widget.initialTicketId == null) return;
+    _initialTicketOpened = true;
+    final ticket = _tickets
+        .where((row) => row['id'] == widget.initialTicketId)
+        .firstOrNull;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ticket != null) {
+        unawaited(
+          _openChannel(
+            ticket['channel'].toString(),
+            ticketId: ticket['id'].toString(),
+            closed: ticket['closed_at'] != null,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bu sohbet bitirilmiş ya da silinmiş.')),
+        );
+      }
+    });
+  }
+
+  Future<void> _openChannel(
+    String channel, {
+    String? ticketId,
+    bool closed = false,
+  }) async {
+    if (_opening) return;
+    if (ticketId == null &&
+        channel == 'advisor' &&
         widget.appState.currentCustomer.assignedAdvisorId.isEmpty) {
-      _showError(
-        'Satış danışmanınız henüz atanmadı. Şirket yetkilisiyle görüşebilirsiniz.',
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Satış danışmanınız henüz atanmadı. Şirket yetkilisiyle görüşebilirsiniz.',
+          ),
+        ),
       );
       return;
     }
     setState(() {
-      _loading = true;
+      _opening = true;
       _loadError = null;
     });
     try {
@@ -1134,7 +1156,7 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
           ticketId ??
           await widget.repository.getOrCreateCustomerTicket(channel);
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() => _opening = false);
       await Navigator.of(context).push(
         CupertinoPageRoute<void>(
           builder: (_) => ConversationPage(
@@ -1145,18 +1167,23 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
               'finance' => 'Muhasebe',
               _ => 'Şirket yetkilisi',
             },
-            actionLabel: channel == 'general' ? 'Sohbeti bitir' : 'Sil',
+            readOnlyNote: closed ? 'Bu sohbet kapatıldı.' : null,
+            actionLabel: closed
+                ? null
+                : channel == 'general'
+                ? 'Sohbeti bitir'
+                : 'Sil',
             onAction: (context) => channel == 'general'
                 ? _closeGeneralChat(id)
                 : _deleteConversation(context, id),
           ),
         ),
       );
-      if (mounted) await _loadTickets();
+      if (mounted) await _feed.refresh();
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loading = false;
+        _opening = false;
         _loadError = error;
       });
     }
@@ -1189,11 +1216,6 @@ class _BackendSupportScreenState extends State<_BackendSupportScreen> {
     if (confirmed != true) return false;
     await widget.repository.deleteMyTicket(id);
     return true;
-  }
-
-  void _showError(Object error) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(userFacingError(error))));
   }
 
   @override

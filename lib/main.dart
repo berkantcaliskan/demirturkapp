@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/backend_config.dart';
+import 'services/live_feed.dart';
 import 'services/portal_repository.dart';
 import 'services/push_notification_service.dart';
 import 'services/secure_session_storage.dart';
@@ -420,7 +421,7 @@ class _MainShellState extends State<MainShell> {
 
   PortalRepository? _portalRepository;
   PushNotificationService? _pushService;
-  StreamSubscription<List<Map<String, dynamic>>>? _notificationSubscription;
+  LiveFeed<List<Map<String, dynamic>>>? _notificationFeed;
   StreamSubscription<List<Map<String, dynamic>>>? _notesSubscription;
   StreamSubscription<List<Map<String, dynamic>>>? _customersSubscription;
   bool _backendDataReady = false;
@@ -440,26 +441,23 @@ class _MainShellState extends State<MainShell> {
         staffNotifications: widget.appState.currentRole.isStaff,
       );
       _pushService = PushNotificationService(Supabase.instance.client);
-      _notificationSubscription = _portalRepository!
-          .watchMyNotifications()
-          .listen(
-            widget.appState.replaceCustomerNotifications,
-            onError: (Object error) => debugPrint(
-              userFacingError(
-                error,
-                fallback: 'Inbox realtime error. Tekrar deneyin.',
-              ),
-            ),
-          );
+      _notificationFeed = LiveFeed(
+        load: _portalRepository!.loadMyNotifications,
+        watch: _portalRepository!.watchMyNotifications,
+        onData: widget.appState.replaceCustomerNotifications,
+        onError: (error) => debugPrint(
+          userFacingError(
+            error,
+            fallback: 'Inbox refresh failed. Tekrar deneyin.',
+          ),
+        ),
+      )..start();
       unawaited(
         _pushService!.start(
-          onMessage: (payload) {
-            unawaited(_refreshNotifications());
-          },
+          onMessage: (_) => LiveFeed.refreshAll(),
           onOpened: _openPushNotification,
         ),
       );
-      unawaited(_refreshNotifications());
       unawaited(_loadUserPreferences());
       unawaited(_loadPortalData());
       _notesSubscription = _portalRepository!.watchNotes().listen(
@@ -498,23 +496,6 @@ class _MainShellState extends State<MainShell> {
       // leaving the user on an endless spinner.
       _portalRepository = widget.previewRepository;
       _backendDataReady = true;
-    }
-  }
-
-  Future<void> _refreshNotifications() async {
-    final repository = _portalRepository;
-    if (repository == null) return;
-    try {
-      widget.appState.replaceCustomerNotifications(
-        await repository.loadMyNotifications(),
-      );
-    } catch (error) {
-      debugPrint(
-        userFacingError(
-          error,
-          fallback: 'Inbox refresh failed. Tekrar deneyin.',
-        ),
-      );
     }
   }
 
@@ -782,10 +763,14 @@ class _MainShellState extends State<MainShell> {
         if (staff) {
           _adminTabIndex = type == 'contract' ? 2 : 0;
         } else {
-          _customerTabIndex = type == 'contract' ? 4 : 1;
+          _customerTabIndex = switch (type) {
+            'contract' => 4,
+            'message' => 2,
+            _ => 1,
+          };
         }
       });
-      unawaited(_refreshNotifications());
+      unawaited(_notificationFeed?.refresh());
       unawaited(_refreshMyCustomer());
       unawaited(_refreshPortalNotes());
     });
@@ -914,7 +899,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     unawaited(_pushService?.dispose());
-    unawaited(_notificationSubscription?.cancel());
+    _notificationFeed?.dispose();
     unawaited(_notesSubscription?.cancel());
     unawaited(_customersSubscription?.cancel());
     super.dispose();
@@ -1092,6 +1077,12 @@ class _MainShellState extends State<MainShell> {
                             context,
                             widget.appState,
                             repository: _portalRepository,
+                            onOpen: (item) => _openPushNotification({
+                              'type': item.type,
+                              'ticket_id': item.ticketId,
+                              'notification_id': item.id,
+                              'staff_notification_id': item.id,
+                            }),
                           ),
                           child: Container(
                             width: 35.2 * headerScale,

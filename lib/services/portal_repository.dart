@@ -660,8 +660,7 @@ class PortalRepository {
   Stream<List<Map<String, dynamic>>> watchMyNotifications() => _client
       .from(_notificationsTable)
       .stream(primaryKey: ['id'])
-      .order('created_at', ascending: false)
-      .asyncMap((_) => loadMyNotifications());
+      .order('created_at', ascending: false);
 
   StreamSubscription<List<Map<String, dynamic>>> subscribeToMyNotifications(
     void Function(List<Map<String, dynamic>>) onData,
@@ -755,6 +754,25 @@ class PortalRepository {
         .eq('id', notificationId);
   }
 
+  Future<void> markNotificationsRead(Iterable<String> ids) async {
+    final all = ids.toList();
+    for (var start = 0; start < all.length; start += 100) {
+      await _client
+          .from(_notificationsTable)
+          .update({'is_read': true})
+          .inFilter('id', all.skip(start).take(100).toList());
+    }
+  }
+
+  /// Clears the bell for one chat once its messages are on screen.
+  Future<void> markTicketNotificationsRead(String ticketId) async {
+    await _client
+        .from(_notificationsTable)
+        .update({'is_read': true})
+        .eq('data->>ticket_id', ticketId)
+        .eq('is_read', false);
+  }
+
   Future<void> markAllMyNotificationsRead() async {
     await _client
         .from(_notificationsTable)
@@ -788,13 +806,13 @@ class PortalRepository {
     ];
   }
 
+  /// Tells that the chat changed; [loadTicketMessages] adds the names.
   Stream<List<Map<String, dynamic>>> watchTicketMessages(String ticketId) =>
       _client
           .from('ticket_messages')
           .stream(primaryKey: ['id'])
           .eq('ticket_id', ticketId)
-          .order('created_at', ascending: true)
-          .asyncMap((_) => loadTicketMessages(ticketId));
+          .order('created_at', ascending: true);
 
   Future<void> sendTicketMessage({
     required String ticketId,

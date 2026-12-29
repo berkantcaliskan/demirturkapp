@@ -1,2 +1,3 @@
 • Alt menü görünümü düzeltildi.
 • IBAN ekranı düzenlendi.
+• Mesaj ve bildirim hataları giderildi.
