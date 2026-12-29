@@ -803,7 +803,6 @@ class _AuthField extends StatelessWidget {
     required this.foreground,
     required this.muted,
     this.focusNode,
-    this.prefixText,
     this.suffix,
     this.obscureText = false,
     this.obscuringCharacter = '●',
@@ -819,7 +818,6 @@ class _AuthField extends StatelessWidget {
   final IconData icon;
   final Color fill, foreground, muted;
   final FocusNode? focusNode;
-  final String? prefixText;
   final Widget? suffix;
   final bool obscureText, enabled;
   final String obscuringCharacter;
@@ -868,12 +866,6 @@ class _AuthField extends StatelessWidget {
             fontSize: 12.5,
           ),
           prefixIcon: Icon(icon, size: 18, color: muted),
-          prefixText: prefixText,
-          prefixStyle: TextStyle(
-            color: foreground,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-          ),
           suffixIcon: suffix,
           filled: true,
           counterText: '',
