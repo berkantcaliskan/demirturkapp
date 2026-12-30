@@ -146,7 +146,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(
-          tester.widget<Text>(find.text('0 (531) 373 00 54')).style!.fontWeight,
+          tester.widget<Text>(find.text('444 6 954')).style!.fontWeight,
           FontWeight.w700,
         );
         await capture('sayfa');

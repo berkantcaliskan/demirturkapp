@@ -18,7 +18,7 @@ void main() {
     expect(find.byTooltip('Yönetici girişi'), findsNothing);
     expect(find.text('Şifre'), findsOneWidget);
     expect(find.byTooltip('Instagram'), findsOneWidget);
-    expect(find.byTooltip('0 (531) 373 00 54'), findsOneWidget);
+    expect(find.byTooltip('444 6 954'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

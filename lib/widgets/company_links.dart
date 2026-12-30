@@ -23,8 +23,8 @@ class CompanyLink {
 }
 
 const companyPhone = CompanyLink(
-  '0 (531) 373 00 54',
-  'tel:+905313730054',
+  '444 6 954',
+  'tel:4446954',
   Icons.phone_outlined,
 );
 const companyEmail = CompanyLink(
