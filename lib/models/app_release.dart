@@ -10,17 +10,18 @@ class AppRelease {
 /// `pubspec.yaml` and the text for both stores in `fastlane/release_notes.txt`,
 /// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
-  AppRelease('1.0.29', '29 Aralık 2026', [
-    'Mesajların yenilenmesi düzeltildi.',
-    'Bildirim türleri tek tek kapatılabilir.',
-    'Yurt dışı numarasıyla kayıt açıldı.',
-    'Pasaport ve yabancı kimlik eklendi.',
-    'Şirket telefonu: 0531 373 00 54',
+  AppRelease('1.0.30', '30 Aralık 2026', [
+    'Şirket telefonu 444 6 954 oldu.',
+    'Hesap ekstresi PDF olarak açılır.',
+    'İnternet kesilince oturum kapanmaz.',
+    'Ödeme hatırlatma tutarı düzeltildi.',
   ]),
-  AppRelease('1.0.28', '29 Aralık 2026', [
-    'Alt menü görünümü düzeltildi.',
-    'IBAN ekranı düzenlendi.',
-    'Mesaj ve bildirim hataları giderildi.',
+  AppRelease('1.0.28 ve 1.0.29', '29 Aralık 2026', [
+    'Mesajlaşma sistemi geliştirildi.',
+    'Bildirim ayarları güncellendi.',
+    'Yurt dışı numarası desteği eklendi.',
+    'Yabancı kimlik ve pasaport eklendi.',
+    'Arayüz iyileştirildi.',
   ]),
   AppRelease('1.0.27', '27 Aralık 2026', [
     'Uygulama daha akıcı hâle getirildi.',
