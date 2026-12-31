@@ -10,7 +10,7 @@ class AppRelease {
 /// `pubspec.yaml` and the text for both stores in `fastlane/release_notes.txt`,
 /// and every note short enough for one line on a 360 px wide phone.
 const appReleases = [
-  AppRelease('1.0.30', '30 Aralık 2026', [
+  AppRelease('1.0.30', '31 Aralık 2026', [
     'Şirket telefonu 444 6 954 oldu.',
     'Hesap ekstresi PDF olarak açılır.',
     'İnternet kesilince oturum kapanmaz.',
