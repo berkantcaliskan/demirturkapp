@@ -614,7 +614,7 @@ class AppState extends ChangeNotifier {
         customerId: note.customerId,
         title: 'Şirket Ödeme Hatırlatması',
         body:
-            'Sayın müşterimiz, ${note.senetNo} numaralı ve ${formatShortDate(note.dueDate)} vadeli ${formatCurrency(note.amount)} tutarındaki senedinizin ödemesini hatırlatmak isteriz.',
+            'Sayın müşterimiz, ${note.senetNo} numaralı ve ${formatShortDate(note.dueDate)} vadeli ${formatCurrency(note.remainingAmount)} tutarındaki senedinizin ödemesini hatırlatmak isteriz.',
         createdAt: DateTime.now(),
         type: 'reminder',
       ),

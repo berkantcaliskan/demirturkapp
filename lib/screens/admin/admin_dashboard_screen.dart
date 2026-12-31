@@ -249,7 +249,7 @@ class AdminDashboardScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        formatCurrency(note.amount),
+                        formatCurrency(note.remainingAmount),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 16.5,
@@ -519,7 +519,7 @@ class AdminDashboardScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        formatCurrency(note.amount),
+                        formatCurrency(note.remainingAmount),
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 16,
@@ -553,7 +553,7 @@ class AdminDashboardScreen extends StatelessWidget {
                                   customerId: note.customerId,
                                   noteNumber: note.senetNo,
                                   dueDate: formatShortDate(note.dueDate),
-                                  amountText: formatCurrency(note.amount),
+                                  amountText: formatCurrency(note.remainingAmount),
                                 );
                               } catch (error) {
                                 if (!context.mounted) return;

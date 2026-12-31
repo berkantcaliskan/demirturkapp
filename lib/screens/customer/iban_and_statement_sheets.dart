@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/app_models.dart';
+import '../../services/account_pdf_export.dart';
 import '../../services/app_state.dart';
 import '../../services/portal_repository.dart';
 import '../../services/upload_policy.dart';
@@ -832,7 +833,7 @@ void showAccountStatementDialog(BuildContext context, AppState appState) {
                           ),
                         ),
                         Text(
-                          'Sözleşme No: ${customer.contractNo} • Tarih: 05.11.2026',
+                          'Sözleşme No: ${customer.contractNo} • Tarih: ${formatDate(DateTime.now())}',
                           style: TextStyle(fontSize: 12, color: textMuted),
                         ),
                       ],
@@ -1067,17 +1068,28 @@ void showAccountStatementDialog(BuildContext context, AppState appState) {
                       icon: CupertinoIcons.arrow_down_doc_fill,
                       label: 'PDF Ekstre İndir',
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      onTap: () {
+                      onTap: () async {
+                        final messenger = ScaffoldMessenger.of(context);
                         Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: const Color(0xFF1E293B),
-                            content: Text(
-                              '${customer.contractNo}_Hesap_Ekstresi.pdf cihazınıza indirildi.',
+                        try {
+                          await shareAccountPdf(
+                            appState,
+                            const {},
+                            filename: 'Demirturk-Hesap-Ekstresi.pdf',
+                          );
+                        } catch (error) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                userFacingError(
+                                  error,
+                                  fallback: 'PDF hazırlanamadı. Tekrar deneyin.',
+                                ),
+                              ),
+                              behavior: SnackBarBehavior.floating,
                             ),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
+                          );
+                        }
                       },
                     ),
                   ),
