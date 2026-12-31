@@ -1,5 +1,4 @@
-• Mesajların yenilenmesi düzeltildi.
-• Bildirim türleri tek tek kapatılabilir.
-• Yurt dışı numarasıyla kayıt açıldı.
-• Pasaport ve yabancı kimlik eklendi.
-• Şirket telefonu: 0531 373 00 54
+• Şirket telefonu 444 6 954 oldu.
+• Hesap ekstresi PDF olarak açılır.
+• İnternet kesilince oturum kapanmaz.
+• Ödeme hatırlatma tutarı düzeltildi.

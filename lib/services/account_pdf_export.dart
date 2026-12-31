@@ -118,11 +118,12 @@ Future<Uint8List> buildAccountPdf(
 
 Future<void> shareAccountPdf(
   AppState state,
-  Map<String, dynamic> account,
-) async {
+  Map<String, dynamic> account, {
+  String filename = 'Demirturk-Hesap-Verileri.pdf',
+}) async {
   final bytes = await buildAccountPdf(state, account);
   await Printing.sharePdf(
     bytes: bytes,
-    filename: 'Demirturk-Hesap-Verileri.pdf',
+    filename: filename,
   );
 }

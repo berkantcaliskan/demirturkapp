@@ -32,6 +32,7 @@ import 'widgets/pill_shape.dart';
 import 'widgets/settings_page.dart';
 import 'widgets/website_blurred_background.dart';
 import 'widgets/company_links.dart';
+import 'widgets/load_error_view.dart';
 import 'widgets/crm_contract_claim_card.dart';
 import 'widgets/app_text_size.dart';
 
@@ -52,7 +53,11 @@ Future<void> main() async {
 }
 
 class SenetTakipApp extends StatefulWidget {
-  const SenetTakipApp({super.key});
+  const SenetTakipApp({super.key, this.restoreRole});
+
+  /// Replaces the saved sign-in lookup in tests.
+  @visibleForTesting
+  final Future<UserRole?> Function()? restoreRole;
 
   @override
   State<SenetTakipApp> createState() => _SenetTakipAppState();
@@ -104,6 +109,7 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
   final AppState _appState = AppState();
   bool _isAuthenticated = false;
   bool _startupComplete = false;
+  bool _restoreFailed = false;
   StreamSubscription<AuthState>? _authSubscription;
 
   @override
@@ -116,7 +122,10 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
             if (event.event == AuthChangeEvent.signedOut && mounted) {
               _appState.clearSessionData();
               _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-              setState(() => _isAuthenticated = false);
+              setState(() {
+                _isAuthenticated = false;
+                _restoreFailed = false;
+              });
             }
           });
     }
@@ -131,43 +140,64 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
 
   Future<void> _restorePersistedSession() async {
     final minSplash = Future<void>.delayed(const Duration(milliseconds: 1100));
-    final config = BackendConfig.fromEnvironment();
-    final user = config.isConfigured
-        ? Supabase.instance.client.auth.currentUser
-        : null;
-    if (user != null) {
-      try {
-        final profile = await Supabase.instance.client
-            .from('profiles')
-            .select('role, staff_role')
-            .eq('id', user.id)
-            .maybeSingle()
-            .timeout(const Duration(seconds: 8));
-        final dbRole = profile?['role'] as String?;
-        final role = switch (profile?['staff_role'] as String?) {
-          'sales_advisor' => UserRole.salesAdvisor,
-          'accounting' => UserRole.accounting,
-          'management' => UserRole.management,
-          _ when dbRole == 'admin' => UserRole.admin,
-          _ when dbRole == 'customer' => UserRole.customer,
-          _ => null,
-        };
-        if (role != null) {
-          _appState.setRole(role);
-          _isAuthenticated = true;
-        }
-      } catch (error) {
-        debugPrint(
-          userFacingError(
-            error,
-            fallback:
-                'Could not restore the saved session profile. Tekrar deneyin.',
-          ),
-        );
-      }
-    }
+    await _restoreRole();
     await minSplash;
     if (mounted) setState(() => _startupComplete = true);
+  }
+
+  /// Without a connection the saved sign-in is kept and can be tried again;
+  /// the sign-in screen would look as if the account had been signed out.
+  Future<void> _restoreRole() async {
+    var failed = false;
+    UserRole? role;
+    try {
+      role = await (widget.restoreRole ?? _loadSavedRole)();
+    } catch (error) {
+      failed = true;
+      debugPrint(
+        userFacingError(
+          error,
+          fallback:
+              'Could not restore the saved session profile. Tekrar deneyin.',
+        ),
+      );
+    }
+    if (!mounted) return;
+    if (role != null) _appState.setRole(role);
+    setState(() {
+      _isAuthenticated = role != null;
+      _restoreFailed = failed;
+    });
+  }
+
+  /// Role of the saved sign-in, or null when nobody is signed in.
+  Future<UserRole?> _loadSavedRole() async {
+    if (!BackendConfig.fromEnvironment().isConfigured) return null;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return null;
+    final Map<String, dynamic>? profile;
+    try {
+      profile = await client
+          .from('profiles')
+          .select('role, staff_role')
+          .eq('id', user.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // The server ended this sign-in, so there is nothing to try again.
+      if (client.auth.currentUser == null) return null;
+      rethrow;
+    }
+    final dbRole = profile?['role'] as String?;
+    return switch (profile?['staff_role'] as String?) {
+      'sales_advisor' => UserRole.salesAdvisor,
+      'accounting' => UserRole.accounting,
+      'management' => UserRole.management,
+      _ when dbRole == 'admin' => UserRole.admin,
+      _ when dbRole == 'customer' => UserRole.customer,
+      _ => null,
+    };
   }
 
   void _onAuthenticated(UserRole role) {
@@ -204,7 +234,12 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
       _appState.clearSessionData();
       _appState.setRole(UserRole.customer);
       _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-      if (mounted) setState(() => _isAuthenticated = false);
+      if (mounted) {
+        setState(() {
+          _isAuthenticated = false;
+          _restoreFailed = false;
+        });
+      }
     }
   }
 
@@ -321,6 +356,18 @@ class _SenetTakipAppState extends State<SenetTakipApp> {
                     key: const ValueKey('portal'),
                     child: MainShell(appState: _appState, onLogout: _signOut),
                   )
+                : _restoreFailed
+                ? Scaffold(
+                    key: const ValueKey('restore-failed'),
+                    backgroundColor: Colors.transparent,
+                    body: LoadErrorView(
+                      title: 'Bağlantı kurulamadı',
+                      message:
+                          'Oturumunuz açık. İnternet bağlantınızı kontrol edip yeniden deneyin.',
+                      onRetry: _restoreRole,
+                      onSignOut: _signOut,
+                    ),
+                  )
                 : KeyedSubtree(
                     key: const ValueKey('auth'),
                     child: AuthScreen(
@@ -427,6 +474,7 @@ class _MainShellState extends State<MainShell> {
   bool _backendDataReady = false;
   bool _customerContractPending = false;
   Object? _backendDataError;
+  bool _staffListsLoaded = false;
   Map<String, dynamic>? _pendingPush;
 
   @override
@@ -615,6 +663,7 @@ class _MainShellState extends State<MainShell> {
           noteRows: results[1],
           bankRows: banks,
         );
+        _staffListsLoaded = true;
       } else {
         var customer = await repository.loadMyCustomer();
         if (customer == null) {
@@ -1148,9 +1197,15 @@ class _MainShellState extends State<MainShell> {
           body:
               BackendConfig.fromEnvironment().isConfigured && !_backendDataReady
               ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-              : _backendDataError != null && isCustomer
-              ? _BackendLoadError(
-                  error: _backendDataError!,
+              // Staff keep working when only the payment details failed.
+              : _backendDataError != null &&
+                    (isCustomer || !_staffListsLoaded)
+              ? LoadErrorView(
+                  title: 'Bilgiler yüklenemedi',
+                  message: userFacingError(
+                    _backendDataError,
+                    fallback: 'Bağlantınızı kontrol edip yeniden deneyin.',
+                  ),
                   onRetry: _loadPortalData,
                 )
               : AnimatedSwitcher(
@@ -1828,52 +1883,6 @@ class _StaffProfilePage extends StatelessWidget {
       ),
     );
   }
-}
-
-class _BackendLoadError extends StatelessWidget {
-  const _BackendLoadError({required this.error, required this.onRetry});
-
-  final Object error;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            CupertinoIcons.exclamationmark_circle,
-            color: Color(0xFFE11D48),
-            size: 28,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Sunucu verileri yüklenemedi',
-            style: TextStyle(
-              color: AppGlass.textPrimary(context),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            error.toString(),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppGlass.textSecondary(context),
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 14),
-          CupertinoButton.filled(
-            onPressed: onRetry,
-            child: const Text('Yeniden dene'),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _IosTabItem {
